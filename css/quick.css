@@ -1,0 +1,235 @@
+/* 實務速算。原版深色用預設值；和紙、文具、浮世繪三個主題沿用 themes.css 的 --vb-* 色票，再各自加上主題特色。 */
+.qk-grid, .qk-summary, .qk-inputs {
+  --qk-ok:#52d998; --qk-warn:#ffc671; --qk-ng:#ff8585; --qk-info:#75b5ff;
+  --qk-card:var(--vb-card,#152033); --qk-ink:var(--vb-ink,#e5efff); --qk-sub:var(--vb-sub,#a7bad5);
+  --qk-rule:var(--vb-rule,#293950); --qk-tint:var(--vb-tint,#1b2c45); --qk-accent:var(--vb-link,#8fc2ff);
+  --qk-radius:var(--vb-radius,10px); --qk-shadow:var(--vb-shadow,none);
+  --qk-simple:#3a2f1a; --qk-simple-ink:#ffd48a; --qk-full:#14324a; --qk-full-ink:#9fd2ff;
+  --qk-code:#0e1828;
+}
+.qk-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:12px;container-type:inline-size}
+.qk-grid > .qk-card {grid-column:span 3}
+.qk-grid > .qk-third {grid-column:span 2}
+.qk-card {position:relative;background:var(--qk-card);color:var(--qk-ink);border:1px solid var(--qk-rule);
+  border-left:5px solid var(--qk-st,var(--qk-info));border-radius:var(--qk-radius);box-shadow:var(--qk-shadow);padding:12px 14px 10px}
+.qk-grid > .qk-wide {grid-column:1/-1}
+.qk-s-ok {--qk-st:var(--qk-ok)} .qk-s-warn {--qk-st:var(--qk-warn)} .qk-s-ng {--qk-st:var(--qk-ng)} .qk-s-info {--qk-st:var(--qk-info)}
+.qk-card header {display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px;margin-bottom:8px}
+.qk-card h4 {margin:0;padding:0;font-size:1rem;font-weight:700;color:var(--qk-ink);flex:1 1 0;min-width:4.5em}
+/* 每張卡片標題列右側固定是「? 狀態」這一組，順序與位置一致 */
+.qk-tools {display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
+.qk-tools:empty {display:none}
+.qk-no {display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 5px;border-radius:999px;
+  background:var(--qk-st);color:#0f1827;font-weight:800;font-size:.82rem}
+.qk-badge {font-size:.74rem;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--qk-st);color:#0f1827;white-space:nowrap}
+.qk-ok {color:var(--qk-ok)} .qk-warn {color:var(--qk-warn)} .qk-ng {color:var(--qk-ng)}
+.qk-badge.qk-ok,.qk-badge.qk-warn,.qk-badge.qk-ng {color:#0f1827}
+.qk-badge.qk-ok {background:var(--qk-ok)} .qk-badge.qk-warn {background:var(--qk-warn)} .qk-badge.qk-ng {background:var(--qk-ng)}
+.qk-line {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:1px 10px;
+  padding:6px 0;border-bottom:1px dashed var(--qk-rule)}
+.qk-line code {order:3;flex:1 0 100%}
+.qk-line b {margin-left:auto}
+.qk-line:last-child {border-bottom:0}
+.qk-l {color:var(--qk-sub);font-size:.86rem;white-space:nowrap}
+.qk-line code, .qk-big {font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.78rem;color:var(--qk-sub);
+  background:none;padding:0;white-space:normal}
+.qk-line b {font-size:1rem;color:var(--qk-ink);text-align:right;white-space:nowrap}
+.qk-note {margin:8px 0 0;font-size:.8rem;color:var(--qk-sub);line-height:1.5}
+.qk-axis {margin:0 0 10px;font-size:.84rem;color:var(--qk-sub)}
+
+/* ④ 簡化版與完整版並列，一眼看出差異 */
+.qk-versus {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qk-simple, .qk-full {border-radius:var(--qk-radius);padding:12px 14px;border:1px solid var(--qk-rule)}
+.qk-simple {background:var(--qk-simple);--qk-tag:var(--qk-simple-ink)}
+.qk-full {background:var(--qk-full);--qk-tag:var(--qk-full-ink)}
+.qk-ver {display:inline-block;font-weight:800;font-size:.86rem;letter-spacing:.04em;color:var(--qk-tag);
+  border-bottom:2px solid var(--qk-tag);margin-bottom:8px;padding-bottom:2px}
+.qk-big {display:block;font-size:1.05rem;font-weight:700;color:var(--qk-ink);margin-bottom:6px}
+.qk-calc {font-size:.9rem;color:var(--qk-ink)}
+.qk-calc b {font-size:1.25rem;color:var(--qk-tag);white-space:nowrap}
+.qk-pick {margin-top:8px;padding-top:7px;border-top:1px dashed var(--qk-rule);font-size:.84rem;color:var(--qk-ink)}
+.qk-gap {margin-top:10px;padding:9px 12px;border-radius:var(--qk-radius);background:var(--qk-tint);color:var(--qk-ink);
+  font-size:.88rem;border-left:4px solid currentColor}
+.qk-gap.qk-ok {border-left-color:var(--qk-ok)} .qk-gap.qk-warn {border-left-color:var(--qk-warn)} .qk-gap.qk-ng {border-left-color:var(--qk-ng)}
+.qk-gap.qk-ok,.qk-gap.qk-warn,.qk-gap.qk-ng {color:var(--qk-ink)}
+
+/* 公式旁的 ? 說明：點一下以 :focus 打開，點別處關閉。彈窗以卡片寬度為準，避免窄卡片時被切掉 */
+.qk-grid {--qk-pop:var(--vb-card,#1d2b42);--qk-pop-edge:var(--qk-accent);--qk-tip-on:var(--qk-accent);--qk-tip-on-fg:#0f1827}
+/* 卡片標題列右側的 ?：平常是細框、半透明的次要色，滑過或打開時才填上主題強調色 */
+.qk-tip {position:relative;display:inline-grid;place-items:center;flex:none;margin-left:2px;cursor:pointer;user-select:none;outline:none;
+  font:700 .74rem/1 system-ui,sans-serif;letter-spacing:0}
+.qk-tip > i {display:grid;place-items:center;width:1.55em;height:1.55em;box-sizing:border-box;border-radius:999px;font-style:normal;
+  border:1.5px solid currentColor;color:var(--qk-sub);opacity:.6;transition:opacity .15s,background .15s,color .15s,border-color .15s}
+.qk-tip:hover > i, .qk-tip:focus > i {opacity:1;background:var(--qk-tip-on);border-color:var(--qk-tip-on);color:var(--qk-tip-on-fg)}
+.qk-ver .qk-tip {margin-left:6px;vertical-align:.05em}
+.qk-ver .qk-tip > i {color:inherit}
+.qk-pop {letter-spacing:normal}
+.qk-pop {display:none;position:absolute;top:calc(100% + 8px);left:auto;right:-6px;width:400px;max-width:calc(100vw - 40px);box-sizing:border-box;z-index:30;cursor:auto;user-select:text;
+  padding:12px 14px;border-radius:var(--qk-radius);border:1px solid var(--qk-pop-edge);background:var(--qk-pop);
+  box-shadow:0 10px 28px #0007;color:var(--qk-ink);font:400 .84rem/1.6 var(--vb-font,system-ui,sans-serif);text-align:left;white-space:normal}
+.qk-tip:focus .qk-pop, .qk-tip:focus-within .qk-pop {display:block}
+.qk-pop strong {display:block;font-size:.95rem;margin-bottom:6px;color:var(--qk-accent)}
+.qk-pop p, .qk-pop ul, .qk-pop dl, .qk-pop table {margin:0 0 8px}
+.qk-pop dl {padding:0}
+.qk-pop ul {padding-left:1.2em}
+.qk-pop li {margin:2px 0}
+.qk-pop b {font-size:inherit;color:var(--qk-ink);white-space:normal}
+.qk-pop dt {font-weight:700;color:var(--qk-accent);margin-top:6px}
+.qk-pop dl dd {margin:0 0 0 0;padding:0}
+.qk-pop table {border-collapse:collapse;width:100%}
+.qk-pop th, .qk-pop td {border-bottom:1px solid var(--qk-rule);padding:3px 6px;text-align:left}
+.qk-pop th {color:var(--qk-sub);font-weight:600}
+.qk-pop-calc {padding:6px 9px;border-radius:6px;background:var(--qk-tint)}
+/* 說明開頭的定義：這一步在算的參數是什麼 */
+.qk-pop-def {display:block;margin:0 0 10px;padding:8px 10px;border-left:3px solid var(--qk-accent);border-radius:0 6px 6px 0;
+  background:color-mix(in srgb,var(--qk-accent) 12%,transparent)}
+.qk-pop-def > span {display:inline-block;margin-right:6px;padding:0 6px;border-radius:4px;font-size:.72rem;font-weight:700;
+  vertical-align:.08em;background:var(--qk-accent);color:var(--qk-card)}
+.qk-pop-def b {color:var(--qk-accent)}
+.qk-pop em {display:block;font-style:normal;font-size:.74rem;color:var(--qk-sub);text-align:right}
+.qk-simple .qk-pop {--qk-pop-edge:var(--qk-simple-ink)} .qk-simple .qk-pop :is(strong,dt) {color:var(--qk-simple-ink)}
+.qk-full .qk-pop {--qk-pop-edge:var(--qk-full-ink)} .qk-full .qk-pop :is(strong,dt) {color:var(--qk-full-ink)}
+.qk-simple, .qk-full {position:relative}
+/* 打開說明時，把所在的卡片與便利貼拉到最上層，才不會被右邊或下面的卡片蓋住 */
+.qk-card:focus-within, .qk-simple:focus-within, .qk-full:focus-within {z-index:20}
+/* ④ 的說明是兩欄對照表，彈窗加寬 */
+.qk-wide .qk-pop {width:620px}
+.qk-pop-vs th:nth-child(2) {color:var(--qk-simple-ink);background:var(--qk-simple)}
+.qk-pop-vs th:nth-child(3) {color:var(--qk-full-ink);background:var(--qk-full)}
+.qk-pop-vs td, .qk-pop-vs th {vertical-align:top}
+.qk-pop-vs tr > th:first-child {white-space:nowrap}
+/* 手機改成貼底的說明面板 */
+@media (max-width:640px) {.qk-grid .qk-tip, html[data-vb-theme] .qk-grid .qk-tip {transform:none}
+  .qk-grid .qk-pop, html[data-vb-theme] .qk-grid .qk-pop {position:fixed;inset:auto 10px 10px 10px;width:auto;max-height:70vh;overflow:auto;transform:none}}
+
+/* 頂部總結 */
+.qk-summary {display:flex;align-items:stretch;gap:14px;background:var(--qk-card);color:var(--qk-ink);
+  border:1px solid var(--qk-rule);border-radius:var(--qk-radius);box-shadow:var(--qk-shadow);padding:12px 14px}
+.qk-verdict {display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:84px;
+  border-radius:var(--qk-radius);background:var(--qk-st);color:#0f1827;font-weight:800;font-size:1rem}
+.qk-verdict span {font-size:1.6rem;line-height:1}
+.qk-summary dl {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 16px;margin:0;flex:1}
+.qk-summary dt {font-size:.74rem;color:var(--qk-sub)}
+.qk-summary dd {margin:0;font-weight:700;font-size:.95rem;color:var(--qk-ink)}
+
+/* 左側輸入分組標題 */
+.qk-group {font-weight:800;font-size:.9rem;color:var(--qk-accent);margin:14px 0 2px;padding-bottom:4px;border-bottom:1px solid var(--qk-rule)}
+.qk-inputs > .qk-group:first-child {margin-top:0}
+
+/* 窄格線：① 佔整列，② ③ 各半，標題列的「? 狀態」才放得下 */
+@container (max-width:780px) {.qk-grid > .qk-third {grid-column:span 3} .qk-grid > .qk-third:first-child {grid-column:1/-1}}
+@media (max-width:1100px) {.qk-grid > .qk-card {grid-column:1/-1} .qk-summary dl {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px) {.qk-versus {grid-template-columns:1fr} .qk-summary {flex-direction:column}}
+
+/* ── 三個紙質主題共用：淺底需要深一點的狀態色 ── */
+html[data-vb-theme] :is(.qk-grid,.qk-summary,.qk-inputs) {
+  --qk-ok:#2f8a5b; --qk-warn:#c27a12; --qk-ng:#c2412f; --qk-code:transparent;
+}
+html[data-vb-theme] :is(.qk-card,.qk-summary,.qk-simple,.qk-full) {background-image:var(--vb-fibres)}
+html[data-vb-theme] :is(.qk-no,.qk-badge,.qk-verdict) {color:#fff}
+/* 淺底上未開啟的開關軌道幾乎看不見，補上框線色 */
+html[data-vb-theme] .qk-inputs label:has(input:not(:checked)) > div:first-of-type {background:var(--vb-rule)}
+
+/* 和紙蠟筆：柔和水彩色塊、蠟筆筆觸的編號與底線 */
+html[data-vb-theme=washi] :is(.qk-grid,.qk-summary,.qk-inputs) {
+  --qk-info:#5a87ad; --qk-simple:#fbe6cc; --qk-simple-ink:#a45215; --qk-full:#dde9f4; --qk-full-ink:#295981;
+}
+html[data-vb-theme=washi] .qk-card {border-left-width:1px;border-style:solid;
+  box-shadow:inset 6px 0 0 -1px var(--qk-st),var(--qk-shadow)}
+html[data-vb-theme=washi] .qk-no {border-radius:48% 52% 45% 55%/55% 45% 55% 45%;box-shadow:1px 1px 0 #20304a33;transform:rotate(-4deg)}
+html[data-vb-theme=washi] .qk-ver {border-bottom:0;background:linear-gradient(transparent 58%,color-mix(in srgb,var(--qk-tag) 28%,transparent) 58%)}
+html[data-vb-theme=washi] .qk-group {color:#a45215;border-bottom:2px dotted #a4521566}
+html[data-vb-theme=washi] .qk-summary {background:linear-gradient(90deg,var(--vb-card) 55%,transparent 85%),var(--vb-hills) right bottom/45% auto no-repeat,var(--vb-card)}
+html[data-vb-theme=washi] .qk-verdict {border-radius:46% 54% 50% 50%/50% 46% 54% 50%}
+
+/* 手繪文具：方格紙、紙膠帶、便利貼 */
+html[data-vb-theme=notebook] :is(.qk-grid,.qk-summary,.qk-inputs) {
+  --qk-info:#176b66; --qk-simple:#fff1a8; --qk-simple-ink:#8a5a00; --qk-full:#cdeee3; --qk-full-ink:#176b66;
+}
+html[data-vb-theme=notebook] .qk-card {border-image:var(--vb-edge);border-left:1px solid;margin-top:6px}
+html[data-vb-theme=notebook] .qk-card:before {content:"";position:absolute;top:-9px;left:18px;width:64px;height:16px;
+  background:radial-gradient(#fff9 1.4px,transparent 1.6px) 0 0/10px 10px,color-mix(in srgb,var(--qk-st) 75%,white);
+  transform:rotate(-3deg);clip-path:polygon(0 0,100% 0,97% 33%,100% 60%,97% 100%,0 100%,3% 60%,0 30%)}
+html[data-vb-theme=notebook] .qk-card:nth-child(2n):before {transform:rotate(3deg);left:auto;right:22px}
+html[data-vb-theme=notebook] .qk-no {background:none;color:var(--vb-ink);border:2px solid var(--qk-st);border-radius:50% 45% 52% 48%;font-family:"Chalkboard SE","Trebuchet MS",sans-serif}
+html[data-vb-theme=notebook] .qk-simple, html[data-vb-theme=notebook] .qk-full {border:0;border-radius:2px;
+  box-shadow:2px 4px 0 #7056341f;background-image:linear-gradient(#0000000a 1px,transparent 1px);background-size:100% 1.6em}
+html[data-vb-theme=notebook] .qk-simple {transform:rotate(-.6deg)}
+html[data-vb-theme=notebook] .qk-full {transform:rotate(.5deg)}
+html[data-vb-theme=notebook] .qk-ver {border-bottom:0;text-decoration:underline wavy var(--qk-tag);text-underline-offset:4px}
+html[data-vb-theme=notebook] .qk-calc b {background:linear-gradient(transparent 55%,#ffcf7799 55%)}
+html[data-vb-theme=notebook] .qk-group {color:#493f32;border-bottom:0;text-decoration:underline #efbc58 5px;text-underline-offset:2px}
+html[data-vb-theme=notebook] .qk-summary {border-image:var(--vb-edge);background:var(--vb-back)}
+html[data-vb-theme=notebook] .qk-verdict {transform:rotate(-2deg);border-radius:4px;box-shadow:2px 3px 0 #70563426}
+
+/* 浮世繪：藍染與朱印、雙線框、明朝體 */
+html[data-vb-theme=ukiyo] :is(.qk-grid,.qk-summary,.qk-inputs) {
+  --qk-ok:#2e6b4f; --qk-warn:#b0741a; --qk-ng:#b53322; --qk-info:#142f48;
+  --qk-simple:#f6e3c4; --qk-simple-ink:#a43123; --qk-full:#e0e5d8; --qk-full-ink:#142f48;
+}
+html[data-vb-theme=ukiyo] .qk-card {border-left:1px solid var(--qk-rule);border-top:4px solid var(--qk-st);font-family:var(--vb-font)}
+html[data-vb-theme=ukiyo] .qk-card h4 {font-family:"Songti TC","PMingLiU",serif;letter-spacing:.05em}
+html[data-vb-theme=ukiyo] .qk-no {border-radius:1px;background:#b53322;color:#fff6dc;font-family:"Songti TC",serif;
+  box-shadow:inset 0 0 0 2px #b53322,inset 0 0 0 3px #fff6dc99}
+html[data-vb-theme=ukiyo] .qk-badge {border-radius:1px}
+html[data-vb-theme=ukiyo] .qk-simple, html[data-vb-theme=ukiyo] .qk-full {border:0;border-radius:1px;
+  box-shadow:inset 0 0 0 3px #fff6dc80,inset 0 0 0 4px #b59359}
+html[data-vb-theme=ukiyo] .qk-ver {display:block;border-bottom:0;margin:-12px -14px 10px;padding:5px 14px;
+  background:var(--qk-tag);color:#fff6dc;font-family:"Songti TC",serif;letter-spacing:.1em}
+html[data-vb-theme=ukiyo] .qk-group {color:#142f48;border-bottom:3px double #cda260;font-family:"Songti TC",serif}
+html[data-vb-theme=ukiyo] .qk-group:before {content:"";display:inline-block;width:.38em;height:.9em;background:#b53322;margin-right:8px;vertical-align:-1px}
+html[data-vb-theme=ukiyo] .qk-summary {padding-right:120px;background:linear-gradient(90deg,#fff8e6 calc(100% - 130px),transparent calc(100% - 70px)),var(--vb-wave) right 45%/150px auto no-repeat,#fff8e6}
+html[data-vb-theme=ukiyo] .qk-verdict {border-radius:1px;box-shadow:inset 0 0 0 3px #fff6dc80}
+
+/* 主區的頁面連結在紙質主題上需要可見的顏色（計算器頁也用同一規則） */
+html[data-vb-theme] [class*=st-key-qk_link] a :is(p,span) {color:var(--vb-link);font-weight:700}html[data-vb-theme] [class*=st-key-qk_link] a {background:var(--vb-tint);border-radius:var(--vb-radius)}
+
+
+/* ? 說明在三個主題的樣子 */
+html[data-vb-theme] .qk-grid {--qk-pop:#fffdf6}
+html[data-vb-theme] .qk-pop {box-shadow:3px 5px 0 #50402a26;background-image:var(--vb-fibres)}
+html[data-vb-theme=washi] .qk-pop {border-radius:14px 18px 12px 16px}
+html[data-vb-theme=notebook] .qk-grid {--qk-pop:#fff8c4}
+html[data-vb-theme=notebook] .qk-pop {border:0;border-radius:2px;transform:rotate(-.4deg);
+  background-image:linear-gradient(#0000000d 1px,transparent 1px);background-size:100% 1.6em}
+html[data-vb-theme=notebook] .qk-pop:before {content:"";position:absolute;top:-8px;left:50%;width:56px;height:14px;margin-left:-28px;
+  background:#efbc58bb;transform:rotate(2deg)}
+html[data-vb-theme=ukiyo] .qk-grid {--qk-pop:#fff8e6;--qk-pop-edge:#142f48}
+html[data-vb-theme=ukiyo] .qk-pop {border-radius:1px;box-shadow:inset 0 0 0 3px #fff8e6,inset 0 0 0 4px #b59359,3px 4px 0 #142f4826}
+html[data-vb-theme=ukiyo] .qk-pop strong {font-family:"Songti TC",serif;letter-spacing:.06em;border-bottom:3px double #cda260;padding-bottom:3px}
+
+/* 低調的 ?：和紙＝鉛筆手繪圈、淡橘水彩；文具＝手寫圈、螢光筆；浮世繪＝藍染細框方印、朱紅 */
+html[data-vb-theme=washi] .qk-grid {--qk-tip-on:#f3c49b;--qk-tip-on-fg:#7a3d12}
+html[data-vb-theme=washi] .qk-tip > i {border-radius:48% 54% 45% 55%/55% 45% 56% 46%;border-width:1.2px;color:#7a5a3a;opacity:.75;
+  font-family:"Kaiti TC","BiauKai",serif}
+html[data-vb-theme=notebook] .qk-grid {--qk-tip-on:#ffe066;--qk-tip-on-fg:var(--vb-ink)}
+html[data-vb-theme=notebook] .qk-tip > i {border-radius:50% 42% 55% 45%/45% 55% 42% 50%;color:var(--vb-ink);
+  font-family:"Chalkboard SE","Trebuchet MS",sans-serif;transform:rotate(-6deg)}
+html[data-vb-theme=ukiyo] .qk-grid {--qk-tip-on:#b53322;--qk-tip-on-fg:#fff6dc}
+html[data-vb-theme=ukiyo] .qk-tip > i {border-radius:1px;border-width:1px;color:#142f48;font-family:"Songti TC",serif;
+  box-shadow:inset 0 0 0 2px transparent}
+html[data-vb-theme=ukiyo] .qk-tip:hover > i, html[data-vb-theme=ukiyo] .qk-tip:focus > i {box-shadow:inset 0 0 0 1.5px #fff6dc88}
+html[data-vb-theme] .qk-ver .qk-tip > i {color:inherit}
+/* 浮世繪的簡化／完整標籤本身是深色色帶，打開時改成米白底 */
+html[data-vb-theme=ukiyo] .qk-ver .qk-tip:hover > i, html[data-vb-theme=ukiyo] .qk-ver .qk-tip:focus > i {background:#fff6dc;border-color:#fff6dc;color:var(--qk-tag);box-shadow:none}
+html[data-vb-theme=washi] .qk-tip:is(:hover,:focus) > i {opacity:1}
+
+/* 定義區塊：和紙＝水彩暈染；文具＝螢光筆標籤；浮世繪＝藍染題簽 */
+html[data-vb-theme=washi] .qk-pop-def {border-left:0;border-radius:12px 16px 10px 14px;background:#f6dcc2a6}
+html[data-vb-theme=washi] .qk-pop-def > span {background:#a45215;color:#fffaf0;border-radius:8px 10px 7px 11px}
+html[data-vb-theme=washi] .qk-pop-def b {color:#a45215}
+html[data-vb-theme=notebook] .qk-pop-def {border-left:3px solid #176b66;border-radius:0;background:#cdeee3a6}
+html[data-vb-theme=notebook] .qk-pop-def > span {background:#176b66;color:#fffdf6;border-radius:2px;transform:rotate(-2deg)}
+html[data-vb-theme=notebook] .qk-pop-def b {color:#176b66;background:linear-gradient(transparent 60%,#ffe06699 60%)}
+html[data-vb-theme=ukiyo] .qk-pop-def {border-left:4px double #142f48;border-radius:0;background:#e0e5d8}
+html[data-vb-theme=ukiyo] .qk-pop-def > span {background:#142f48;color:#fff6dc;border-radius:1px;font-family:"Songti TC",serif}
+html[data-vb-theme=ukiyo] .qk-pop-def b {color:#142f48;font-family:"Songti TC",serif}
+
+/* 說明問號與淺底上的判定文字 */
+html main .qk-grid .qk-tip > i {opacity:1}
+html[data-vb-theme] main .qk-pick b.qk-ok {color:#175c3c}
+html[data-vb-theme] main .qk-pick b.qk-ng {color:#992817}
+html[data-vb-theme] main :is(.qk-badge.qk-warn,.qk-s-warn .qk-verdict) {color:#171207}
+html[data-vb-theme=washi] main :is(.qk-s-info,.qk-s-ok,.qk-s-warn) .qk-no {
+  color:#030b07
+}

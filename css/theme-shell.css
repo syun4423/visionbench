@@ -1,0 +1,64 @@
+/* 三個紙質佈景主題對應到本站結構（色票在 themes.css）。原版深色不受影響。 */
+html[data-vb-theme] {
+  color-scheme:light;
+  & body {color:var(--vb-ink);background:var(--vb-back);font-family:var(--vb-font)}
+  & .topbar {background:var(--vb-head,var(--vb-side));border-bottom:1px solid var(--vb-rule);color:var(--vb-side-text)}
+  & .brand {color:transparent;font-size:0;display:block;width:190px;height:34px;background:var(--vb-logo) left center/contain no-repeat}
+  & .brand span {display:none}
+  & .sidebar {background:var(--vb-fibres),var(--vb-side);color:var(--vb-side-text);border-right:2px solid var(--vb-rule)}
+  & .sidebar :is(a,summary,h2,.navnote) {color:var(--vb-side-text)}
+  & .sidebar :is(a:hover,summary:hover,a[aria-current=page]) {color:var(--vb-hot-text);background:var(--vb-hot);border-radius:var(--vb-radius);box-shadow:none}
+  & main {color:var(--vb-ink)}
+  & :is(h1,h2,h3,h4,.title,.section,.term-h,.kpi .v,.rows .v,.rows .l) {color:var(--vb-ink);font-family:var(--vb-font)}
+  & main :is(.crumb,.desc,.term-sub,.kpi .l,.kpi .n,.rows small,.muted,.label,.cat-spec div:nth-child(odd)) {color:var(--vb-sub)}
+  & main :is(.cat-name,.cat-eyebrow,a) {color:var(--vb-link)}
+  & .tag {background:var(--vb-tint);color:var(--vb-link)}
+  & :is(.hr,.rows .row,.cat-spec div,th,td) {border-color:var(--vb-rule)}
+  & main :is(.card,.kpi,.calc,details,.summary,.detail,.tablewrap) {
+    background:var(--vb-fibres),var(--vb-card);border:1px solid var(--vb-rule);border-image:var(--vb-edge);
+    border-radius:var(--vb-radius);box-shadow:var(--vb-shadow);color:var(--vb-ink)
+  }
+  & main .kpi {border-left:5px solid var(--c,var(--vb-link))}
+  & .banner {color:#e5efff;border-radius:var(--vb-radius)}
+  & .banner b {color:inherit}
+  & :is(input,select,textarea,.btn,.chip,.seg button,.pill-btn,.rowbtn,.search) {
+    color:var(--vb-ink);background:var(--vb-card);border-color:var(--vb-rule);border-image:var(--vb-edge);border-radius:var(--vb-radius)
+  }
+  & input::placeholder {color:var(--vb-sub)}
+  & :is(.btn.primary,.chip[aria-pressed=true],.seg button[aria-pressed=true],.pill-btn.on,.tabs button[aria-selected=true]) {background:var(--vb-brand);color:white;border-color:var(--vb-brand)}
+  & :is(.btn,.chip,.rowbtn):hover {background:var(--vb-tint)}
+  & .btn.primary:hover {background:var(--vb-brand);filter:brightness(1.08)}
+  & .tabs button {color:var(--vb-sub)}
+  & .note {background:var(--vb-card);color:var(--vb-ink);border:1px solid var(--vb-rule)}
+  & .note.ok {border-left:5px solid #2f9e66} & .note.warn {border-left:5px solid #d08a1c} & .note.err {border-left:5px solid #c4473c}
+  & th {background:var(--vb-tint);color:var(--vb-ink)}
+  & .crumb {color:var(--vb-link);font-weight:700;letter-spacing:.07em}
+  & .pagehead {padding:14px 18px 4px;border-radius:var(--vb-radius);margin-bottom:8px;
+    background:linear-gradient(90deg,var(--vb-card) 50%,transparent 70%),var(--vb-decoration),var(--vb-card);
+    border:1px solid var(--vb-rule);border-image:var(--vb-edge);box-shadow:var(--vb-shadow)}
+  & .pagehead .desc {max-width:65%}
+  & .hr {display:none}
+  & .pill {color:#fff} & .pill.ok {background:#2f9e66} & .pill.warn {background:#c47c10} & .pill.ng {background:#c4473c}
+  & .zoom {background:var(--vb-card);color:var(--vb-ink)}
+  @media(max-width:820px) { & .pagehead {background:var(--vb-card)} & .pagehead .desc {max-width:none} }
+}
+html[data-vb-theme=washi] {--vb-head:linear-gradient(#fff9eb 45%,#fff9eb96),var(--vb-hills) center 70%/cover}
+html[data-vb-theme=notebook] {--vb-head:var(--vb-back)}
+html[data-vb-theme=ukiyo] {--vb-head:var(--vb-fibres),#142f48}
+html[data-vb-theme=notebook] {
+  & .sidebar {background:var(--vb-back);border-right:4px double #d38c7e}
+  & .sidebar summary {background:var(--vb-fibres),#f6e7bc;border:1px solid;border-image:var(--vb-edge);margin:4px 2px}
+  & .title {text-decoration:underline #efbc5888 6px;text-underline-offset:3px}
+}
+html[data-vb-theme=ukiyo] {
+  & .topbar {border-bottom:3px double #cda260}
+  & .sidebar {border-right:4px double #cda260}
+  & .sidebar:after {content:"";display:block;height:155px;margin:18px -10px -40px;background:var(--vb-wave) center 40%/100% 275px no-repeat}
+  & .sidebar summary {border-bottom:1px solid #cda26080;border-radius:0}
+  & main .crumb {color:#a43123}
+  & .pagehead {background-size:100% 100%,38% auto,auto}
+}
+.vb-picker {margin-left:auto}
+.vb-picker .choices button {color:inherit}
+/* 首頁：佔滿內容區 */
+main.home {max-width:1180px}
