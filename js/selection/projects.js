@@ -5,11 +5,13 @@ import { ITEMS, DOCS, cite } from "./catalog.js";
 import { CAM_GROUPS, CODE_TASK, LICENSE, LINE_TASK } from "./engine.js";
 import { overhead, side } from "./drawing.js";
 import { ZOOM_HTML } from "../ui/evalkit.js";
+import { builtinLight } from "./guide.js";
 
 export const COLUMNS = ["品項", "型號", "數量", "單位成本", "單位報價", "庫存", "交期", "內部備註"];
 export const TESTS = ["日期", "樣品／批次", "條件", "良品數", "過殺", "不良數", "漏檢", "耗時 ms", "結論"];
 export const PUBLIC = ["品項", "型號", "數量"];
-export const STATS = { fov_x: "水平視野 mm", fov_y: "垂直視野 mm", res: "物方 mm/px", pixels: "特徵 px", mag: "倍率 ×", exp_limit: "1 px 曝光上限 µs",
+export const STATS = { fov_x: "水平視野 mm", fov_y: "垂直視野 mm", res: "物方 mm/px", pixels: "特徵 px", mag: "倍率 ×", exp_limit: "容許拖影曝光上限 µs",
+  budget_ms: "每件或每幀預算 ms", station_ms: "單視點整站估算 ms", wait_ms: "通訊與機構等待 ms", process_ms: "平均處理負載 ms",
   stop: "建議 F 值", dof: "景深 mm", airy: "繞射斑 px", mb: "每路 MB/s", line_rate: "行頻 kHz", extension: "接圈 mm" };
 
 // ── 本機儲存
@@ -78,7 +80,7 @@ export function equipment(q, r) {
     add("網路線", fq ? "FQ-WN002" : "FHV-VNB 2M");
     add("I/O 線", fq ? "FQ-WD002" : "FHV-VDB 2M");
   }
-  const opt = cam.lamp || cam.doc === "FQ2" ? "選配" : "";
+  const opt = builtinLight(cam, {}) ? "選配" : "";
   add(opt + "光源", r.light);
   const channels = ITEMS[r.driver].channels ?? 1;
   add(opt + "調光器", r.driver, Math.ceil(n / channels), "每支光源使用一通道");
@@ -106,13 +108,29 @@ export function csvFile(rows) {
   return "\ufeff" + [COLUMNS, ...rows.map((r) => COLUMNS.map((k) => safe(r[k])))].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
+/** 由原評估重建應配數量，彙總拆行採購的相同型號。 */
+export function shortages(c) {
+  const r = c.r;
+  if (r.unverified || !(r.model in ITEMS)) return [];
+  if (!(r.driver in ITEMS)) return ["調光器規格待複核"];
+  const have = {}, add = (m, n) => { have[m] = (have[m] || 0) + n; };
+  for (const item of c.bom) add(item["型號"], item["數量"] || 0);
+  for (const [model, count] of Object.entries(c.provided || {})) if (model !== r.model) add(model, count);
+  const missing = [];
+  for (const item of equipment(c.q, r)) {
+    const model = item["型號"];
+    if (item["品項"].startsWith("選配") && !have[r.light] && !have[r.driver]) continue;
+    if ((have[model] || 0) < item["數量"]) missing.push(`${item["品項"]} ${model} 數量不足，需 ${item["數量"]}，現有 ${have[model] || 0}`);
+  }
+  return missing;
+}
+
 export function checklistOnly(c) {
   const r = c.r;
-  if (r.unverified) return true;
+  if (r.unverified || shortages(c).length) return true;
   const cams = c.bom.filter((v) => CAM_GROUPS.includes(ITEMS[v["型號"]]?.group));
   if (cams.length !== 1 || cams[0]["數量"] !== c.q.count) return true;
-  const models = new Set(c.bom.map((v) => v["型號"]));
-  return ["model", "lens", "controller", "light", "driver"].some((k) => r[k] && !models.has(r[k]));
+  return cams[0]["型號"] !== r.model;
 }
 
 const escH = (v) => (v == null ? "—" : String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;"));
@@ -137,7 +155,14 @@ export function report(c, internal = false) {
     @media screen and (max-width:640px){.pair{grid-template-columns:1fr}}
     </style>${ZOOM_HTML}</head><body><header>VisionBench　／　${mode}　 ·　${ymd()}
     <h1>${escH(q.name)}</h1>${escH(q.customer)}　·　${escH(q.task)}　·　${escH(r.route)}</header>`];
+  if (q.other_tasks?.length) parts.push("<p>另需獨立驗證，不含於本案初篩　" + escH(q.other_tasks.join("、")) + "</p>");
+  if (c.provided && Object.keys(c.provided).length) {
+    parts.push("<h2>客戶自備配件（不計入採購數量與報價）</h2>");
+    parts.push(table(["型號", "數量"], Object.entries(c.provided).map(([m, n]) => ({ 型號: m, 數量: n }))));
+  }
+  if (internal && c.supply) parts.push("<p>採購分工　" + escH(c.supply) + "</p>");
   if (checklistOnly(c)) {
+    for (const issue of shortages(c)) parts.push("<p>" + escH(issue) + "</p>");
     parts.push("<h2>設備清單 · 尚未驗算</h2><p>未確認相容性，請依實際設備重新評估。</p>", table(internal ? COLUMNS : PUBLIC, rows));
     if (internal) {
       parts.push("<h2>複核項目</h2><p>" + escH(r.warn.join(" ／ ")) + "</p>");
@@ -148,11 +173,15 @@ export function report(c, internal = false) {
   // 這些欄位在 Python 是 float（80.0 印成「80.0」）
   const f = (v) => (typeof v === "number" ? pyRepr(v) : v);
   const details = [["定位誤差 ±mm", "position" in q ? f(q.position) : 0], ["工件 mm", `${f(q.width)} × ${f(q.height)}`], ["定位餘量", `${f(q.margin)}%`], ["WD / 高度變化 mm", `${f(q.wd)} / ${f(q.depth)}`],
-    ["特徵 mm / 取樣 px", `${f(q.defect)} / ${f(q.px)}`], ["移速 mm/s", f(q.speed)], ["曝光 µs", f(q.expo)], ["台數", q.count], ["通訊", q.net], ["材質", q.surface],
+    ["特徵 mm / 取樣 px", `${f(q.defect)} / ${f(q.px)}`], ["移速 mm/s", f(q.speed)], ["曝光 µs", f(q.expo)],
+    ["容許拖影 px", f(q.motion_px ?? 1)], ["全公差帶 mm", f(q.tol ?? 0)], ["取樣比及次像素係數", `${pyFormat(q.ratio ?? 10, "g")} 比 1 ／ ${pyFormat(q.subpix ?? 1, "g")}`],
+    ["處理時間 ms／張或幀", f(q.proc)], ["並行路數", q.parallel ?? 1], ["每件張數", q.task !== LINE_TASK ? q.shots ?? 1 : "逐幀"], ["連拍峰值 fps", q.peak ? f(q.peak) : "未指定"],
+    ["台數", q.count], ["通訊", q.net], ["材質", q.surface],
     ["光源高度 mm", f(q.light_height)], ["FH AI", q.ai]];
   if (q.task === CODE_TASK) details.push(["碼種", q.code], ["標記", q.mark]);
   if (q.task !== LINE_TASK) details.push(["需求 fps", f(q.fps)]);
   parts.push("<h2>需求與估算</h2>");
+  parts.push("<p>整站時間為單視點估算。線掃以幀長和移速換算週期。面掃計入曝光及已知 PC 傳輸時間，實際讀出、緩衝及控制器延遲需量測。</p>");
   for (const [key, k] of Object.entries(STATS)) if (r.stats[key] != null) details.push([k, pyFormat(r.stats[key], ".4g")]);
   parts.push(table(["項目", "數值"], details.map(([k, v]) => ({ 項目: k, 數值: v }))));
   parts.push("<div class='pair'>" + figureButton(side(q, r), "fig") + figureButton(overhead(q, r), "fig") + "</div>");

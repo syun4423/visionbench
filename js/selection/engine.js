@@ -13,7 +13,7 @@ export const TASKS = {
   "顏色辨識": ["半球漫射", "環形"], "文字辨識": ["同軸", "條形"], "條碼讀取": ["同軸", "低角度", "環形"], "連續線掃": ["線光"],
 };
 export const DEFAULT = { name: "金屬件外觀檢查", customer: "", task: "表面刮傷", surface: "反光金屬", width: 80.0, height: 50.0, margin: 15.0,
-  defect: 0.2, px: 3.0, wd: 300.0, depth: 4.0, speed: 200.0, fps: 50.0, bits: 8, expo: 100.0, proc: 10.0, count: 1, net: "不限", bus: "不限",
+  defect: 0.2, px: 3.0, wd: 300.0, depth: 4.0, speed: 200.0, fps: 50.0, bits: 8, expo: 100.0, proc: 10.0, motion_px: 1.0, ratio: 10.0, subpix: 1.0, shots: 1, peak: 0.0, wait_ms: 0.0, parallel: 1, count: 1, net: "不限", bus: "不限",
   color: "不限", global_only: true, tol: 0.0, ai: "不指定", io: "不限", code: "Data Matrix", mark: "印刷", light_type: "自動", light_color: "自動",
   clearance: 0.0, light_height: 40.0, family: "工業相機", camera: "", lens: "", light: "", driver: "", controller: "", budget: 0.0 };
 export const FAMILIES = { "工業相機": ["面掃相機", "線掃相機"], "套裝視覺": ["FH 相機", "智慧相機", "讀碼器"] };
@@ -154,10 +154,15 @@ function optical(q, cam, lens) {
     if (x * low < w || (!line && y * low < h)) bad.push(`視野不足，至少需 ${fixed(w, 1)}` + (line ? "" : ` × ${fixed(h, 1)}`) + " mm");
     const res = Math.max(x / cam.x, line ? 0 : y / cam.y) * high;
     const pixels = div(q.defect, res);
-    if (pixels < q.px) bad.push(`最小特徵僅 ${fixed(pixels, 2)} px，需求 ${g(q.px)} px`);
-    if (q.tol && res > q.tol / 10) warn.push("未達公差帶 1/10 的取樣目標，需驗證量測能力");
-    if ((q.speed * q.expo) / 1e6 > Math.min(x / cam.x, !line ? y / cam.y : Infinity) * low) bad.push("估計位移超過 1 px，請縮短曝光或減速");
-    Object.assign(stats, { fov_x: x, fov_y: y, res, pixels, mag: m, exp_limit: q.speed ? (((1e6 * x) / cam.x) * low) / q.speed : null });
+    if (pixels + 1e-9 < q.px) bad.push(`最小特徵僅 ${fixed(pixels, 2)} px，需求 ${g(q.px)} px`);
+    const ratio = q.ratio ?? 10.0;
+    if (q.tol && res > q.tol / ratio) {
+      warn.push(`未達公差帶 1/${g(ratio)} 的取樣目標，需驗證量測能力`);
+      if (res * (q.subpix ?? 1) > q.tol / ratio) warn.push("計入次像素仍未達取樣目標");
+    }
+    const blur = q.motion_px ?? 1.0, spacing = Math.min(x / cam.x, !line ? y / cam.y : Infinity) * low;
+    if ((q.speed * q.expo) / 1e6 > spacing * blur + 1e-12) bad.push(`估計位移超過 ${g(blur)} px，請縮短曝光或減速`);
+    Object.assign(stats, { fov_x: x, fov_y: y, res, pixels, mag: m, exp_limit: q.speed ? (1e6 * spacing * blur) / q.speed : null });
     score = Math.abs(div(x, w) - 1) + (line ? 0 : Math.abs(div(y, h) - 1));
   } else {
     warn.push(basis);
@@ -213,7 +218,7 @@ export function hardware(q, cam, optics) {
   if (q.ai !== "不指定" && !fh) bad.push("指定 FH AI 工具需搭配 FH");
   if (q.controller && !fh) bad.push("指定 FH 控制器需搭配 FH 相機");
   if (fh) {
-    const dual = Boolean(cam.dual_ms && q.fps * cam.single_ms > 1000), cables = q.count * (dual ? 2 : 1);
+    const dual = Boolean(cam.dual_ms && Math.max(q.fps, q.peak ?? 0) * cam.single_ms > 1000), cables = q.count * (dual ? 2 : 1);
     let issues;
     [ctrl, issues] = controller(q, cam, cables);
     r.cables = cables;
@@ -230,7 +235,7 @@ export function hardware(q, cam, optics) {
   if (q.global_only && cam.shutter === "捲簾") bad.push("快門不符");
   if (q.global_only && !cam.shutter && !line) warn.push("需核對快門種類");
   if ((q.color !== "不限" && cam.color !== q.color) || (q.task === "顏色辨識" && cam.color !== "彩色")) bad.push("色彩需求不符");
-  let rate = q.fps;
+  let rate = Math.max(q.fps, q.peak ?? 0);
   if (line) {
     if (!s.res) warn.push("以目標寬度估算行頻，需確認鏡頭視野");
     const res = "res" in s ? s.res : need(q)[0] / cam.x;
@@ -242,16 +247,31 @@ export function hardware(q, cam, optics) {
   } else {
     if (!cam.fps) warn.push("缺少保證幀率，需實測處理時間");
     else if (rate > cam.fps) bad.push(`取像上限 ${g(cam.fps)} < ${g(rate)} fps`);
-    if (q.proc * rate > 1000) bad.push("單路處理時間超過節拍");
+    if (q.peak && q.peak < q.fps) bad.push("連拍峰值不可低於平均需求");
   }
+  const shots = line ? 1 : q.shots ?? 1;
+  const budget = line ? (q.speed ? (1000 * q.height) / q.speed : 0) : q.fps ? (1000 * shots) / q.fps : 0;
+  const lanes = q.parallel ?? 1, processing = (shots * q.proc) / lanes, wait = q.wait_ms ?? 0;
+  Object.assign(s, { budget_ms: budget, process_ms: processing, wait_ms: wait });
+  if (budget && processing + wait > budget + 1e-9) bad.push(`單路處理時間超過節拍，處理及等待 ${fixed(processing + wait, 2)} ms > ${fixed(budget, 2)} ms`);
+  if (lanes > 1) warn.push("按理想並行吞吐量估算，請核對緩衝及單件延遲");
+  if (q.count > 1 && processing * q.count + wait > budget) warn.push("多視點共用處理器可能超時，請核對並行能力");
   if (q.expo * rate > 1e6) bad.push("曝光時間超過取像週期");
+  let cap;
   if (pc) {
     const mb = (cam.x * (cam.y ?? 1) * rate * q.bits) / 8e6;
     s.mb = mb;
-    const cap = { USB3: 400, GigE: 110, "Camera Link": 850 }[cam.bus];
+    cap = { USB3: 400, GigE: 110, "Camera Link": 850 }[cam.bus];
     if (mb > cap) bad.push(`每路 ${fixed(mb, 1)} MB/s 超過估計預算 ${cap} MB/s`);
     if (q.count > 1) warn.push(`共用主機需核對 ${fixed(mb * q.count, 1)} MB/s 總吞吐量`);
   }
+  let capture = budget;
+  if (!line) {
+    const transferMs = pc ? div(cam.x * cam.y * q.bits / 8000, cap) : 0;
+    capture = shots * (q.expo / 1000 + transferMs);
+  }
+  s.station_ms = (line || q.pipeline ? Math.max(capture, processing) : capture + processing) + wait;
+  if (budget && s.station_ms > budget + 1e-9 && processing + wait <= budget) warn.push("估計整站耗時超過節拍，請複核傳輸重疊與等待時間");
   if (cam.lamp && !["多色", "白"].includes(cam.lamp) && q.task === "顏色辨識") bad.push("內建光色不適用彩色辨識");
   Object.assign(r, { model: cam.model, route: line ? "PC 線掃" : pc ? "PC 面掃" : cam.doc, controller: ctrl.model || "", source: cite(cam) });
   return r;
@@ -276,7 +296,7 @@ export function evaluate(q, models = null) {
 export function fromArea(base, linear = false) {
   const q = { ...DEFAULT, wd: base.wd, margin: base.margin, defect: base.defect, px: base.ppd, depth: base.dof_req, speed: base.speed, bits: base.bits, proc: base.proc_ms };
   if (linear) Object.assign(q, { width: base.width, height: base.frame_len, task: LINE_TASK });
-  else Object.assign(q, { width: base.obj_l, height: base.obj_w, tol: base.tol, global_only: base.global_only, task: base.tol > 0 ? "尺寸量測" : "表面刮傷",
+  else Object.assign(q, { width: base.obj_l, height: base.obj_w, motion_px: base.blur, ratio: base.ratio, subpix: base.subpix, wait_ms: base.move_ms, pipeline: base.pipeline, tol: base.tol, global_only: base.global_only, task: base.tol > 0 ? "尺寸量測" : "表面刮傷",
     fps: base.ppm / 60, expo: !base.speed ? base.exposure_static : q.expo });
   return q;
 }

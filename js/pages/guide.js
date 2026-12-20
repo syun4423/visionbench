@@ -9,13 +9,46 @@ import { ANY, CHECK, NO, OK, PLATFORMS, builtinLight, rows, warnings } from "../
 import { guideDraft, guideRequest } from "../selection/journey.js";
 import { row } from "../selection/projects.js";
 import { changeProject, evaluation, openItem, pending, request, stage } from "../selection/workspace.js";
+import { CAM_GROUPS, CODE_TASK, DEFAULT, evaluate } from "../selection/engine.js";
+import { shortages } from "../selection/projects.js";
+import { readerRequest } from "../selection/workspace.js";
 import { pageHeader } from "../ui/common.js";
-import { dataTable, download } from "../ui/form.js";
+import { dataTable, download, numberBox } from "../ui/form.js";
 
 const ICON = { [OK]: "✅ 相容", [ANY]: "➖ 依需求", [CHECK]: "⚠️ 需確認", [NO]: "⛔ 不適用" };
 const g = (x) => pyFormat(x, "g");
 const btn = (label, onclick, o = {}) => h("button.btn" + (o.primary ? ".primary" : ""), { type: "button", onclick, disabled: o.disabled }, label);
 const note = (msg, kind = "") => h("div.note" + (kind ? "." + kind : ""), {}, msg);
+
+/** FQ-CR／FQ2／FHV7：先以碼種、最小模組或視野與距離試算，排列候選 */
+function trialBox(platform, state, base, save, draw) {
+  const reader = platform.startsWith("FQ-CR");
+  const start = { ...(state.trial || base || (reader ? readerRequest(DEFAULT) : DEFAULT)), family: "套裝視覺", camera: "", lens: "", controller: "" };
+  const seedKey = "trialEdit." + (state.seed || 0);
+  const trial = (state[seedKey] ||= start);
+  const kids = [];
+  if (reader) {
+    trial.task = CODE_TASK;
+    const codes = ["Data Matrix", "QR Code", "Code 128", "Code 39"];
+    const s = h("select", {}, codes.map((c) => h("option", { selected: c === trial.code }, c)));
+    s.addEventListener("change", () => { trial.code = s.value; save(); draw(); });
+    kids.push(h("label.field", {}, h("span", {}, "碼種"), s), h("div.field", {}, h("span", {}, "標記方式"), h("div.radios", {}, ["印刷", "DPM"].map((m) => {
+      const r = h("input", { type: "radio", name: "trialmark", checked: trial.mark === m });
+      r.addEventListener("change", () => { trial.mark = m; save(); draw(); });
+      return h("label", {}, r, m);
+    }))));
+  }
+  kids.push(h("div.fcols.n4", {}, [["defect", reader ? "最小模組 mm" : "最小特徵 mm"], ["wd", "工作距離 mm"], ["width", "工件寬 mm"], ["height", "工件高 mm"]]
+    .map(([k, l]) => numberBox(l, () => trial[k], (v) => { trial[k] = v; save(); draw(); }, { min: 0.0001, fmt: "%.4f" }))));
+  kids.push(h("p.muted", {}, "讀碼範圍含靜區。未帶入案件時其餘條件為試算值，請進方案頁核對。"),
+    btn("依上述條件排列候選", () => { state.trial = { ...trial }; state.step = 0; state.rev = (state.rev || 0) + 1; save(); draw(); }));
+  if (state.trial) {
+    const same = JSON.stringify(trial) === JSON.stringify(state.trial);
+    if (!same) kids.push(note("欄位有變更，請重新排列候選後再帶入。", "warn"));
+    kids.push(btn("帶入套裝視覺評估核對全部條件", () => stage(state.trial), { disabled: !same }), h("p.muted", {}, "候選依上次按下排列時的條件。清單仍依原案驗算。"));
+  }
+  return h("details", { open: (reader && !base) || null }, h("summary", {}, reader ? "碼種、最小模組與讀取距離" : "先核對視野與安裝距離"), ...kids);
+}
 
 export function render(app, params, route) {
   const family = route === "guide_kit" ? "套裝視覺" : "工業相機";
@@ -26,7 +59,7 @@ export function render(app, params, route) {
     const [platform, chosen, base, extras] = seed;
     S.set("guide.platform." + family, platform);
     const prev = S.get("guide." + platform, {});
-    S.set("guide." + platform, { step: 0, picks: chosen, rev: (prev.rev || 0) + 1, base, extras, initial: structuredClone(chosen), search: {} });
+    S.set("guide." + platform, { step: 0, picks: chosen, rev: (prev.rev || 0) + 1, seed: (prev.rev || 0) + 1, base, extras, initial: structuredClone(chosen), search: {} });
     S.set("purchase." + platform, base ? "完整系統" : "單品採購");
   }
   const body = h("div");
@@ -47,12 +80,14 @@ export function render(app, params, route) {
     const base = state.base || null;
     const mode = S.get("purchase." + platform, "完整系統");
     const out = [];
-    if (names0.length > 1) out.push(h("div.seg", {}, names0.map((p) => h("button" + (p === platform ? ".on" : ""), { type: "button", onclick: () => { S.set("guide.platform." + family, p); draw(); } }, p))));
-    out.push(h("h4", {}, "③ 設備選型"), h("div.radios", { role: "radiogroup" }, ["完整系統", "單品採購", "既有設備擴充"].map((m) => {
+    if (names0.length > 1) out.push(h("div.field", {}, h("span", {}, "平台")), h("div.seg", {}, names0.map((p) => h("button" + (p === platform ? ".on" : ""), { type: "button", onclick: () => { S.set("guide.platform." + family, p); draw(); } }, p))));
+    out.push(h("h4", {}, "③ 設備選型"), h("div.field", {}, h("span", {}, "採購目的")), h("div.radios", { role: "radiogroup", "aria-label": "採購目的" }, ["完整系統", "單品採購", "既有設備擴充"].map((m) => {
       const r = h("input", { type: "radio", name: "purchase", checked: m === mode });
       r.addEventListener("change", () => { S.set("purchase." + platform, m); draw(); });
       return h("label", {}, r, m);
     })));
+    if (platform.startsWith("FH ")) out.push(h("p.muted", {}, "先選相機與數量，再看主機埠數。已指定控制器可直接點主機。"));
+    if (/^(FQ-CR|FQ2|FHV7)/.test(platform)) out.push(trialBox(platform, state, base, save, draw));
     if (base) out.push(h("p.muted", {}, `${base.name} · ${base.task} · ${g(base.width)} × ${g(base.height)} mm · WD ${g(base.wd)} mm`));
     const main = steps.find((s) => s.role === "camera");
     const camera = ITEMS[Object.keys(picks[main.title] || {})[0] ?? ""] || {};
@@ -75,6 +110,24 @@ export function render(app, params, route) {
       if (parents.length) out.push(h("p.muted", {}, `依已選「${step.base}」：${parents.join("、")}`));
       else if (step.base) out.push(note(`尚未選「${step.base}」，相容性只能先標「依需求」。`));
       const data = rows(step, picks);
+      if (step.role === "camera" && state.trial) {
+        // 依試算條件逐台評估並排序
+        const ranked = evaluate(state.trial, data.filter((r) => CAM_GROUPS.includes(r.item.group)).map((r) => r.model));
+        const index = Object.fromEntries(ranked.map((r, k) => [r.model, k])), results = Object.fromEntries(ranked.map((r) => [r.model, r]));
+        for (const row of data) {
+          const hit = results[row.model];
+          if (hit) { row.status = hit.bad.length ? NO : hit.warn.length ? CHECK : OK; row.reason = (hit.bad.length ? hit.bad : hit.warn).join("、") || "符合試算條件"; }
+        }
+        const n = Object.keys(index).length;
+        data.sort((a, b) => (index[a.model] ?? n) - (index[b.model] ?? n));
+      }
+      if (step.role === "controller" && picks["相機"] && Object.keys(picks["相機"]).length) {
+        const firstFit = [...data].sort((a, b) => (a.item.ports ?? 999) - (b.item.ports ?? 999)).find((r) => r.status === OK);
+        if (firstFit) {
+          out.push(h("p.muted", {}, "依相機台數與一般取像埠數，優先核對 " + firstFit.model + "，另確認授權、供貨及高速模式。"));
+          data.sort((a, b) => (a === firstFit ? 0 : 1) - (b === firstFit ? 0 : 1));
+        }
+      }
       data.sort((a, b) => (a.model in sel ? 0 : 1) - (b.model in sel ? 0 : 1));
       if (step.role === "lens" && Object.keys(camera).length) out.push(h("p.muted", {}, "優先顯示接口與像圈相容的鏡頭，視野與工作距離請在清單驗證。"));
       if (base) out.push(btn("直接驗證已推薦設備 →", () => goto(steps.length)));
@@ -92,8 +145,8 @@ export function render(app, params, route) {
       };
       const hide = h("input", { type: "checkbox", checked: F.hide });
       hide.addEventListener("change", () => { F.hide = hide.checked; save(); draw(); });
-      out.push(h("div.filterbar", {}, h("label.field", {}, h("span", {}, "搜尋型號或規格"), term), sections.length > 1 ? sel2("part", "分類", sections) : null,
-        brands.length > 1 ? sel2("brand", "品牌", brands) : null, h("label.toggle", {}, hide, "隱藏不適用")));
+      out.push(h("div.filterbar", {}, h("label.field", {}, h("span", {}, "搜尋型號或規格"), term), sections.length > 1 ? sel2("part", "分類", sections) : h("div"),
+        brands.length > 1 ? sel2("brand", "品牌", brands) : h("div"), h("label.toggle", {}, hide, "隱藏不適用")));
       const count = Object.fromEntries(Object.keys(ICON).map((k) => [k, data.filter((r) => r.status === k).length]));
       out.push(h("p.muted", {}, `型錄共 ${data.length} 項　·　` + Object.entries(count).filter(([, v]) => v).map(([k, v]) => `${ICON[k]} ${v}`).join("　") + "　·　已選 " + Object.keys(sel).length));
       const t = F.term.trim().toUpperCase();
@@ -137,6 +190,14 @@ export function render(app, params, route) {
     out.push(h("h4", {}, "④ 相容驗證"));
     if (base) out.push(h("p.muted", {}, "若更換主體，系統會依目前選擇重新檢查。含未建規格設備時僅輸出清單。"));
     let issues = warnings(steps, picks);
+    const supply = [mode];
+    if (mode === "既有設備擴充") {
+      const k = "installed." + platform, inp = h("input", { type: "text", value: S.get(k, "") });
+      inp.addEventListener("change", () => { S.set(k, inp.value); draw(); });
+      out.push(h("label.field", {}, h("span", {}, "現有設備型號、可用埠數與保留配件（工程內部）"), inp));
+      const existing = S.get(k, "").trim();
+      if (!existing) issues.push("待確認既有設備與可用容量"); else supply.push("既有設備 " + existing);
+    }
     if (mode === "單品採購") issues = issues.filter((x) => !x.startsWith("尚未選"));
     else {
       const required = builtinLight(Object.keys(camera).length ? camera : null, picks) ? [] : ["光源", "調光器"];
@@ -146,12 +207,21 @@ export function render(app, params, route) {
         required.push("線材與配件");
         if (["Camera Link", "CoaXPress"].includes(camera.bus)) required.push("影像輸出與擷取");
       }
-      const missing = [...required.filter((n) => !(picks[n] && Object.keys(picks[n]).length)), "供電及通訊"];
-      const key = `covered.${platform}.${state.rev}`, confirmed = S.get(key, []);
-      out.push(h("div.field", {}, h("span", {}, "已內建、客戶已有或確認不需要"), h("div.pills", {}, missing.map((n) => h("button.pill-btn" + (confirmed.includes(n) ? ".on" : ""), {
-        type: "button", onclick: () => { S.set(key, confirmed.includes(n) ? confirmed.filter((x) => x !== n) : [...confirmed, n]); draw(); },
-      }, (confirmed.includes(n) ? "✓ " : "") + n)))));
-      issues.push(...missing.filter((n) => !confirmed.includes(n)).map((n) => "待確認「" + n + "」"));
+      const has = (n) => picks[n] && Object.keys(picks[n]).length;
+      const missing = [...required.filter((n) => !has(n)), "供電及通訊"];
+      missing.push(...steps.filter((s) => !s.optional && s.role !== "camera" && !has(s.title)).map((s) => s.title));
+      if (platform.startsWith("FH ")) missing.push(...["網路與通訊", "AI USB 與授權"].filter((n) => !has(n)));
+      const choices = ["待確認", "客戶已有", "已內建", "不適用", "另行採購"], boxes = [];
+      for (const name of [...new Set(missing)]) {
+        const key = `supply.${platform}.${mode}.${state.rev}.${name}`, reason = S.get(key, "待確認");
+        const s = h("select", {}, choices.map((c) => h("option", { selected: c === reason }, c)));
+        s.addEventListener("change", () => { S.set(key, s.value); draw(); });
+        boxes.push(h("label.field", {}, h("span", {}, name + " · 供應方式"), s));
+        supply.push(name + " " + reason);
+        if (reason === "待確認" || reason === "另行採購") issues.push(reason + "「" + name + "」");
+        else { const j = issues.indexOf("尚未選「" + name + "」"); if (j >= 0) issues.splice(j, 1); }
+      }
+      out.push(...boxes);
       if (platform.startsWith("FH ") && !(picks["主機"] && Object.keys(picks["主機"]).length)) out.push(h("p.muted", {}, "已有指定主機時請先選主機型號，才能核對相機接頭及數量。"));
     }
     issues.push(...lines.filter((v) => v["相容性"] === ICON[CHECK]).map((v) => v["型號"] + "：" + v["說明"]));
@@ -184,6 +254,8 @@ export function render(app, params, route) {
     }
     if (!base) out.push(h("p.muted", {}, "直接選購可先存清單。若需要工程試算，請帶入方案評估確認工件與節拍。"));
     const draft = guideDraft(q, bom, issues, base, why);
+    draft.supply = supply.join(" ／ ");
+    for (const issue of shortages(draft)) out.push(note(issue + "，清單尚未驗算。", "warn"));
     if (draft.r.unverified) out.push(note("只能建立未驗算清單，不沿用其他案件的判定。原因：" + draft.r.why));
     else if (draft.r.bad.length) out.push(note("未通過　" + draft.r.bad.join(" ／ "), "err"));
     else out.push(h("p.muted", {}, draft.r.warn.join(" ／ ") || "通過規格初篩，仍需試拍。"));

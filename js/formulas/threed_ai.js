@@ -14,7 +14,7 @@ function binomCdf(x, n, p) {
   return Math.min(s, 1.0);
 }
 export function upperBound(x, n, conf) {
-  let lo = n ? x / n : 0, hi = 1.0;
+  let lo = 0.0, hi = 1.0;
   for (let i = 0; i < 80; i++) {
     const mid = (lo + hi) / 2;
     if (binomCdf(x, n, mid) > 1 - conf) lo = mid; else hi = mid;
@@ -144,6 +144,7 @@ export default {
 
   ai_samples({ per_cls, n_cls, rate_pct, img_per_part, daily, ok_ratio }) {
     needPositive({ 每類張數: per_cls, 類別數: n_cls, 不良率: rate_pct, 日產量: daily });
+    if (rate_pct > 100) throw new ValueError("不良率不可超過 100%");
     const ng = per_cls * n_cls, parts = ng / (rate_pct / 100), days = parts / daily, st = days <= 14 ? OK : days <= 60 ? WARN : NG;
     return [out("需要的 NG 影像", ng, "張"), out("需檢查的工件數", parts, "pcs", null, "以每件 NG 只取 1 張瑕疵影像估算"),
       out("收集天數", days, "天", st, { ok: "可在合理時間內收集", warn: "收集期偏長，可先用少量樣本 + 資料增強",
@@ -159,7 +160,7 @@ export default {
     const st = nTe >= 100 ? OK : nTe >= 30 ? WARN : NG;
     return [out("訓練集", nTr, "張"), out("驗證集", nVa, "張"),
       out("測試集", nTe, "張", st, { ok: "", warn: "測試集偏少，指標誤差大", ng: "測試集太少，結果不可信" }[st]),
-      out("測試集比例", test, "%"), out("增強後等效訓練張數", nTr * aug, "張", null, "增強只用於訓練集，驗證／測試集要用原始影像")];
+      out("測試集比例", (100 * nTe) / total, "%", null, `計畫 ${g(test)}%，依整數張數換算實際比例` + (nTe ? "" : "，請增加樣本，尚無獨立測試集")), out("增強後等效訓練張數", nTr * aug, "張", null, "增強只用於訓練集，驗證／測試集要用原始影像")];
   },
 
   ai_label_cost({ n, task_s, objs, review, people, hours_day }) {
@@ -198,6 +199,7 @@ export default {
 
   ai_validation_n({ target, conf, tested, fails }) {
     needPositive({ 目標漏檢率: target, 信心水準: conf });
+    if (target >= 100) throw new ValueError("目標漏檢率須大於 0 且小於 100%");
     if (conf >= 100) throw new ValueError("信心水準需小於 100%");
     const p = target / 100, c = conf / 100, n0 = Math.ceil(Math.log(1 - c) / Math.log(1 - p));
     const outs = [out("零漏檢所需 NG 樣本數", n0, "件", null, `測 ${n0} 件 NG 全部檢出，才能以 ${g(conf)}% 信心說漏檢率 ≤ ${g(target)}%`)];

@@ -2,7 +2,7 @@
 import { h } from "../core/dom.js";
 import { S } from "../core/session.js";
 import { TITLES } from "../core/nav.js";
-import { pyFormat, pyRepr } from "../core/py.js";
+import { pyFormat, pyRepr, pyRound } from "../core/py.js";
 import { ITEMS, cite } from "../selection/catalog.js";
 import { NETWORKS, OUTPUTS, addComparison, checked } from "../selection/bench.js";
 import { CODE_TASK, DEFAULT, LENSES, LICENSE, LINE_TASK, TASKS, alternatives, assess, cameras, evaluate, need, options, plan } from "../selection/engine.js";
@@ -30,7 +30,7 @@ export function render(app, params, route) {
     return;
   }
   if (request().family !== family) stage(switchFamily(request(), family), false);
-  const q = { ...request() };
+  const q = { ...DEFAULT, ...request() };
   if (!("position" in q)) q.position = 0.0;
   const V = S.page("selection." + family, { tab: 0, route: "全部", term: "", choose: null, offset: 0, look: null, replace: false });
   const commit = () => S.set("mv_case", { ...q });
@@ -50,7 +50,7 @@ export function render(app, params, route) {
   const pin = (label, k, groups) => pickF(label, k, ["", ...options(groups)], (m) => m || "自動選擇");
   const code = q.task === CODE_TASK, linear = q.task === LINE_TASK;
 
-  const head = h("div.fcols.n4", {}, F.text("name", "案件名稱"), pickF("檢測目的", "task", Object.keys(TASKS).filter((t) => !(kit && t === LINE_TASK))),
+  const head = h("div.cols-bottom", { style: "grid-template-columns:1.6fr 1fr .6fr 1.1fr" }, F.text("name", "案件名稱"), pickF("檢測目的", "task", Object.keys(TASKS).filter((t) => !(kit && t === LINE_TASK))),
     btn("還原範例", () => { stage(switchFamily(DEFAULT, family), false); render(app, params, route); }),
     btn(`⇄ 同一需求改看${other}`, () => { if (q.task === LINE_TASK) alert("套裝視覺未提供連續線掃。已保留目前需求。"); else stage(switchFamily(q, other)); }, { title: "帶著相同的工件與節拍需求切換到另一條路線；兩邊結果不混排。" }));
 
@@ -68,7 +68,13 @@ export function render(app, params, route) {
         F.num("px", "特徵至少覆蓋 px", { min: 0.1, step: 0.5 }), F.num("tol", "公差帶 mm，0 表示不檢查", { min: 0, step: 0.01, fmt: "%.4f" })),
       h("div", {}, h("b", {}, "02　取像與節拍"), F.num("wd", "工作距離 WD mm", { min: 1, step: 5 }), F.num("depth", "高度變化全距 mm", { min: 0, step: 0.5 }),
         F.num("speed", "移動速度 mm/s", { min: 0, step: 10 }), F.num("expo", "預計曝光 µs", { min: 0.01, step: 10 }),
-        ...(linear ? [h("p.muted", {}, "依移速及物方取樣距離估算方形像素所需行頻。")] : [F.num("fps", "需求 fps", { min: 0.01, step: 1 }), F.num("proc", "每張處理時間 ms", { min: 0, step: 0.5 })])),
+        ...(linear ? [F.num("proc", "每幀處理時間 ms", { min: 0, step: 0.5 }), h("p.muted", {}, "依移速及物方取樣距離估算方形像素所需行頻。")] : [F.num("fps", "需求 fps", { min: 0.01, step: 1 }), F.num("proc", "每張處理時間 ms", { min: 0, step: 0.5 })]),
+        h("details", {}, h("summary", {}, "拖影與整站節拍"),
+          F.num("motion_px", "移動模糊容許 px", { min: 0.01, step: 0.1 }), F.num("wait_ms", "通訊及機構等待 ms", { min: 0, step: 1 }),
+          F.int("parallel", "處理並行路數", { min: 1, max: 128, step: 1 }),
+          ...(linear ? [] : [F.int("shots", "每件張數", { min: 1, step: 1 }), F.num("peak", "連拍峰值 fps（0 略過）", { min: 0, step: 1 }), F.toggle("pipeline", "取像與處理重疊")]),
+          F.num("ratio", "量測能力比 n 比 1", { min: 1, step: 1 }), F.num("subpix", "次像素係數", { min: 0.01, max: 1, step: 0.05 }),
+          h("p.muted", {}, "單視點估算。線掃以幀長與移速換算週期。面掃以曝光和已知 PC 傳輸時間估算，實際讀出及控制器延遲須試拍。"))),
       h("div", {}, h("b", {}, "03　工件與系統"), pickF("表面", "surface", ["反光金屬", "鏡面", "曲面", "霧面", "透明"]), pickF("色彩需求", "color", ["不限", "黑白", "彩色"]),
         pickF("PLC 通訊", "net", NETWORKS), kit ? pickF("指定 FH AI 功能", "ai", ["不指定", "精細比對", "傷痕抽出", "缺陷學習"]) : null,
         F.int("count", "視點台數", { min: 1, max: 64 }), F.toggle("global_only", "排除已知捲簾快門"))));
@@ -83,9 +89,12 @@ export function render(app, params, route) {
   };
 
   const value = (k) => (r.stats[k] != null ? pyFormat(r.stats[k], ".4g") : "待核對");
+  const pv = (o, k) => (Number.isInteger(o[k]) && !(o._floats || []).includes(k) ? String(o[k]) : pyRepr(o[k]));
+  const dfNum = (v) => (v == null ? "" : String(pyRound(v, 4)));
   const comparisonTable = (rows) => dataTable(rows.map((e) => {
     const o = ITEMS[e.model];
-    return { 方案: e.route, 相機: e.model, 類別: o.kind ?? o.color, 鏡頭: e.lens || o.mount, 控制器: e.controller || "—", 上限: o.khz ? `${o.khz} kHz` : o.fps ? `${o.fps} fps` : "待測",
+    return { 方案: e.route, 相機: e.model, 類別: o.kind ?? o.color, 鏡頭: e.lens || o.mount, 控制器: e.controller || "—", 上限: o.khz ? `${pv(o, "khz")} kHz` : o.fps ? `${pv(o, "fps")} fps` : "待測",
+      "整站估算 ms": dfNum(e.stats.station_ms), "可用 ms": dfNum(e.stats.budget_ms),
       結果: e.bad.length ? "排除" : e.warn.length ? "待確認" : "初篩符合", "特徵 px": e.stats.pixels ? pyRepr(Math.round(e.stats.pixels * 100) / 100) : "", 原因: [...e.bad, ...e.warn].join(" ／ ") || "待打樣", 依據: e.source };
   }));
 
@@ -199,8 +208,8 @@ export function render(app, params, route) {
     }
     r = checked(q, results[0]);
     const cam = ITEMS[r.model], [w] = need(q);
-    const box = h("div.card.summary", {}, h("div.fcols.n4", {},
-      h("div", {}, h("small.muted", {}, (q.camera ? "指定方案" : "優先檢視") + "　·　" + r.route), h("div.cat-name", {}, r.model),
+    const box = h("div.card.summary", {}, h("div.fcols", { style: "grid-template-columns:2fr 1fr 1fr 1fr" },
+      h("div", {}, h("small.muted", {}, (q.camera ? "指定方案" : "優先檢視") + "　·　" + r.route), h("p", { style: "margin:4px 0" }, h("b", {}, r.model)),
         h("small.muted", {}, r.lens || (["內建", "自動對焦"].includes(cam.mount) ? "整合鏡頭" : "鏡頭待選"))),
       h("div.metric", {}, h("span", {}, "需求寬 mm"), h("b", {}, g(w))), h("div.metric", {}, h("span", {}, code ? "模組 px" : "特徵 px"), h("b", {}, value("pixels"))),
       h("div.metric", {}, h("span", {}, linear ? "行頻 kHz" : "景深 mm"), h("b", {}, value(linear ? "line_rate" : "dof")))));

@@ -4,7 +4,7 @@ import { S } from "../core/session.js";
 import { pyFormat } from "../core/py.js";
 import { FAMILIES, evaluate, routeFamily } from "../selection/engine.js";
 import { addComparison, checked, sourceNotes } from "../selection/bench.js";
-import { checklistOnly, history, load, snapshot, total, versions as docVersions } from "../selection/projects.js";
+import { checklistOnly, shortages, history, load, snapshot, total, versions as docVersions } from "../selection/projects.js";
 import { pinned, request, stage, switchFamily } from "../selection/workspace.js";
 import { pageHeader } from "../ui/common.js";
 import { dataTable } from "../ui/form.js";
@@ -66,13 +66,15 @@ export function render(app, params, route) {
   const cost = (c) => money(total(c.bom, "單位成本"));
   const summary = (c) => {
     const { q, r } = c;
-    if (checklistOnly(c)) return { 案件: q.name, 限制: "清單尚未驗算", 待確認: "請先核對清單與需求", "成本 TWD": cost(c) };
+    if (checklistOnly(c)) return { 案件: q.name, 限制: "清單尚未驗算", 待確認: shortages(c).join("、") || "請先核對清單與需求", "成本 TWD": cost(c) };
     const s = r.stats, warns = [...r.warn];
     if (JSON.stringify(c.versions) !== JSON.stringify(docVersions())) warns.push("型錄版本已變更");
     else if (mode !== "同條件設備") warns.push(...sourceNotes(r));
     return { 案件: q.name, 檢測: q.task, "需求 mm": `${g(q.width)} × ${g(q.height)}`, "WD mm": q.wd, "特徵 mm": q.defect, "速度 mm/s": q.speed, "曝光 µs": q.expo,
       "需求 fps": q.task !== "連續線掃" ? q.fps : null, 架構: r.route, 相機: r.model, 鏡頭: r.lens || "內建或待配", 控制器: r.controller, 光源: r.light, 調光器: r.driver,
-      視點台數: q.count, "水平視野 mm": s.fov_x, "特徵 px": s.pixels, "景深 mm": s.dof, "每路 MB/s": s.mb, "行頻 kHz": s.line_rate, "成本 TWD": cost(c), 實測筆數: c.tests.length,
+      視點台數: q.count, "水平視野 mm": s.fov_x, "特徵 px": s.pixels, "景深 mm": s.dof, "每路 MB/s": s.mb, "行頻 kHz": s.line_rate, "成本 TWD": cost(c),
+      客供配件: Object.entries(c.provided || {}).map(([m, n]) => `${m} × ${n}`).join("、") || "—", 成本來源: cost(c) !== "待補" ? "BOM 單位成本 × 數量" : "待供應商報價",
+      "容許拖影 px": q.motion_px ?? 1, "每件或每幀預算 ms": s.budget_ms, "整站估算 ms／視點": s.station_ms, "等待 ms": q.wait_ms ?? 0, 實測筆數: c.tests.length,
       限制: r.bad.join(" ／ ") || "未發現衝突", 待確認: [...new Set(warns)].join(" ／ ") || "—" };
   };
   const table = Object.fromEntries(Object.entries(cases).map(([k, c]) => [k, summary(c)]));

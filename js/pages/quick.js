@@ -32,7 +32,7 @@ const DEFINE = {
   "景深怎麼看？": ["景深 DOF（Depth of Field）", "工件沿鏡頭方向前後移動時，影像仍然清楚（模糊不超過容許值）的距離範圍，單位 mm。"],
   "曝光上限怎麼來？": ["曝光時間上限", "曝光時間是感測器收光的時間，單位 µs。上限是工件在移動中拍照時，拖影不超過容許像素的最長曝光時間。"],
   "節拍怎麼算？": ["產線節拍（Takt Time）", "產線每一件工件允許花的時間，單位 ms；這一步拿它和視覺系統每一件預估需要的時間（取像 ＋ 處理）比較。"],
-  "10:1 法則是什麼？": ["量測解析度（10:1 法則）", "量測系統能分辨的最小尺寸。10:1 法則要求它至少是公差帶的 1/10，量出來的數值才可信。"],
+  "10:1 法則是什麼？": ["量測解析度（10:1 法則）", "量測系統能分辨的最小尺寸。10:1 初估以全公差帶除以 10 為取樣目標，準確度仍須實測。"],
   "線掃行頻怎麼算？": ["行頻（Line Rate）", "線掃描相機每秒能拍幾行影像，單位 kHz（千行／秒）。行頻不夠時，影像在移動方向會被拉長或漏拍。"],
 };
 function tip(title, body) {
@@ -93,7 +93,7 @@ function results(s, inputs) {
 <table><tr><th>情況</th><th>佔幾像素</th></tr>
 <tr><td>對比高、只判有無</td><td>2</td></tr><tr><td>一般外觀瑕疵</td><td>3</td></tr>
 <tr><td>對比低、要分辨形狀或種類</td><td>4 以上</td></tr></table>
-<p>等同先定精度（${num(inputs.defect, 3)} ÷ ${num(inputs.defect_px, 1)} = ${num((inputs.defect / inputs.defect_px) * 1000, 1)} µm/px）再除出像素。自動選相機時挑兩軸都夠的最小代表感測器。</p>`) }));
+<p>等同先定物方取樣間距（${num(inputs.defect, 3)} ÷ ${num(inputs.defect_px, 1)} = ${num((inputs.defect / inputs.defect_px) * 1000, 1)} µm/px）再除出像素。自動選相機時挑兩軸都夠的最小代表感測器。</p>`) }));
   cards.push(card("3", "物方解析度", s.res.status,
     line("每像素", "實際視野 ÷ 像素數（取較粗的軸）", `${num(ch.res * 1000, 1)} µm/px`) + line("最小瑕疵佔", "最小瑕疵 ÷ 物方解析度", `${num(s.res.defect_px, 2)} px`),
     `需要至少 ${num(inputs.defect_px, 1)} px。物方解析度用步驟 5 選定鏡頭後的實際視野計算。`, { third: true, help: tip("物方解析度和步驟 2 有什麼不同？", `
@@ -196,7 +196,7 @@ ${mo.estimated ? focus : `這支鏡頭最近能對焦到 ${num(inputs.mod)} mm`}
   if (e.over) expNote = "實際曝光超過上限，拖影超出容許值。請縮短曝光、加亮光源或改用頻閃。";
   else { expNote = e.blur !== null ? "拖影在容許範圍內。" : ""; if (e.us < 50) expNote += "曝光上限低於 50 µs，請確認亮度是否足夠。"; }
   cards.push(card("9", "防糊曝光", e.status,
-    line("曝光上限", "容許 px × 物方解析度 ÷ 速度", !inputs.speed ? "停止取像，不限" : `${num(e.us, 0)} µs`) +
+    line("曝光上限", "容許 px × 物方解析度 ÷ 速度", !inputs.speed ? "工件靜止，無移動限制" : `${num(e.us, 0)} µs`) +
     (e.blur !== null ? line("實際拖影", "速度 × 實際曝光 ÷ 物方解析度", `${num(e.blur, 2)} px`) : ""), expNote, { help: tip("曝光上限怎麼來？", `
 <p>拍照的瞬間工件還在移動，曝光越久，影像被拖得越長。這一步算的是：<b>曝光最多能開多久，拖影才不超過你容許的長度</b>。</p>
 <p class='qk-pop-calc'>${expCalc}</p>
@@ -237,9 +237,9 @@ ${expCheck}
   if (s.line) {
     const li = s.line;
     cards.push(card("+", "線掃行頻", null,
-      line("行頻", "速度 ÷ 物方解析度", `${num(li.rate, 2)} kHz`) + line("每行像素", "視野寬 ÷ 物方解析度", `${num(li.pixels, 0)} px`), "", { help: tip("線掃行頻怎麼算？", `
+      line("行頻", "速度 ÷ 物方解析度 ÷ 1,000", `${num(li.rate, 2)} kHz`) + line("每行像素", "視野寬 ÷ 物方解析度", `${num(li.pixels, 0)} px`), "", { help: tip("線掃行頻怎麼算？", `
 <p>線掃相機一次只拍一條線，靠工件移動拼出整張圖。要讓移動方向與橫向的取樣距離相同，<b>每移動一個像素對應的實際距離就要拍一行</b>。</p>
-<p class='qk-pop-calc'>${num(inputs.speed, 0)} mm/s ÷ ${num(ch.res, 4)} mm = ${num(li.rate, 2)} kHz</p>
+<p class='qk-pop-calc'>${num(inputs.speed, 0)} mm/s ÷ ${num(ch.res, 4)} mm ÷ 1,000 = ${num(li.rate, 2)} kHz</p>
 <p><b>每行像素 = 視野寬 ÷ 物方解析度</b>，用來挑線掃相機的解析度（常見 2k、4k、8k、16k）。</p>
 <p>相機最高行頻要大於這個值；速度會變動時，用編碼器觸發每一行，比固定行頻穩定。</p>`) }));
   }
@@ -270,12 +270,23 @@ export function render(app) {
     const H = makeForm(S, () => drawHandoff(inputsOf(S), s));
     const actual = inputs.exposure_ms || S.actual;
     const target = fromQuick(inputs, S.dist, actual, S.task);
+    // 選型補充條件（不影響上方速算）
+    if (S.qkFrame === undefined || S._frameFor !== target.proc) { S.qkFrame = target.proc; S._frameFor = target.proc; }
+    S.qkWait ??= 0; S.qkPeak ??= 0;
+    target.wait_ms = S.qkWait;
+    if (S.task === LINE_TASK) target.proc = S.qkFrame; else target.peak = S.qkPeak;
+    const extra = h("details", { open: S._extraOpen || null, ontoggle: (e) => { S._extraOpen = e.target.open; } }, h("summary", {}, "選型補充條件（不影響上方速算）"),
+      H.num("qkWait", "通訊與機構等待 ms", { min: 0 }),
+      S.task === LINE_TASK ? H.num("qkFrame", "每幀處理 ms", { min: 0 }) : H.num("qkPeak", "連拍峰值 fps（0 略過）", { min: 0 }),
+      h("p.muted", {}, `容許拖影 ${g(inputs.motion_px)} px。連拍峰值是需求，相機幀率由產品規格另行比對。`));
     const ready = actual >= 0.00001 && target.fps >= 0.01 && (S.task !== LINE_TASK || inputs.speed > 0);
     handoff.replaceChildren(h("h4", {}, "帶入實際型號選型"),
       H.select("task", "檢測目的", tasks),
       H.radio("dist", "採用工作距離", dists.map((v) => [`${g(v)} mm` + (v === inputs.wd ? "（原始）" : "（速算建議）"), v])),
       inputs.exposure_ms ? null : H.num("actual", "試算曝光 ms（未知時需補填才可帶入）", { min: 0, fmt: "%.5f" }),
-      h("p.muted", {}, `曝光 ${g(target.expo)} µs · 平均 ${g(target.fps)} 張／秒 · 每張平均處理 ${g(target.proc)} ms · 全公差帶 ${g(target.tol)} mm。保留定位偏差與餘量，型號、光圈與打光另行確認。`),
+      extra,
+      h("p.muted", {}, S.task === LINE_TASK ? `曝光 ${g(target.expo)} µs · 每幀長 ${g(target.height)} mm · 每幀處理 ${g(target.proc)} ms`
+        : `曝光 ${g(target.expo)} µs · 平均 ${g(target.fps)} 張／秒 · 每張平均處理 ${g(target.proc)} ms · 全公差帶 ${g(target.tol)} mm。保留定位偏差與餘量，型號、光圈與打光另行確認。`),
       ready ? null : h("div.note", {}, "請確認曝光至少 0.01 µs、平均需求至少 0.01 fps，線掃需有移動速度。"),
       h("div.btnrow", {},
         h("button.btn", { disabled: !ready, onclick: () => stage(target) }, "工業相機方案"),

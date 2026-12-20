@@ -16,6 +16,9 @@ const base = (S) => ({ purpose: S.purpose, size_x: S.size_x, size_y: S.size_y, z
 
 export function render(app) {
   const S = SS.page("e3d", DEF);
+  // 案件選型帶入的尺寸與速度（對應 Python wizard_3d）
+  const w3 = SS.get("wizard_3d");
+  if (w3) { SS.del("wizard_3d"); Object.assign(S, { size_x: w3.sx, size_y: w3.sy, z_range: w3.zr, speed: w3.speed, cycle_ms: w3.cycle }); }
   evalPage(app, {
     S, crumb: "案件評估 › 3D 視覺", title: "🧊 3D 視覺評估",
     desc: "比較雷射輪廓儀、結構光、主動雙目、ToF 四種技術，推算台數、點距、Z 精度與節拍。精度為經驗估算，需打樣確認。",

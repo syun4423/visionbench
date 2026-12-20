@@ -7,10 +7,10 @@ import { pyFormat } from "../core/py.js";
 import { DOCS, ITEMS } from "../selection/catalog.js";
 import { currentProject } from "../selection/bench.js";
 import { routeFamily } from "../selection/engine.js";
-import { COLUMNS, TESTS, checklistOnly, csvFile, exportAll, history, importAll, load, report, row, save, total, versions as docVersions } from "../selection/projects.js";
+import { COLUMNS, TESTS, checklistOnly, shortages, equipment, csvFile, exportAll, history, importAll, load, report, row, save, total, versions as docVersions } from "../selection/projects.js";
 import { evaluation, loadProject, pinned, stage } from "../selection/workspace.js";
 import { pageHeader } from "../ui/common.js";
-import { dataTable, download } from "../ui/form.js";
+import { dataTable, download, numberBox } from "../ui/form.js";
 
 const btn = (label, onclick, o = {}) => h("button.btn" + (o.primary ? ".primary" : ""), { type: "button", onclick, disabled: o.disabled }, label);
 const note = (msg, kind = "") => h("div.note" + (kind ? "." + kind : ""), {}, msg);
@@ -76,7 +76,9 @@ export function render(app, params, route) {
   budIn.addEventListener("change", () => { q.budget = Math.max(0, +budIn.value || 0); saveCase(); status(); sums(); });
   out.push(h("div.fcols.n3", {}, h("label.field", {}, h("span", {}, "案件名稱"), nameIn), h("label.field", {}, h("span", {}, "客戶"), custIn), h("label.field", {}, h("span", {}, "預算 TWD"), budIn)),
     h("p.muted", {}, `選型快照　${r.route}　／　${r.model}　／　${q.task}　·　調整清單不會重新計算相容性。`));
-  if (checklistOnly(c)) out.push(note("尚未完成驗算，匯出只列設備，不引用舊判定。", "warn"));
+  const reviewBox = h("div"), shortBox = h("div");
+  out.push(reviewBox);
+  if (c.supply) out.push(h("p.muted", {}, "採購分工　" + c.supply));
   if (r.bad.length) out.push(note("草案不符合條件　·　" + r.bad.join("　／　"), "err"));
   if (JSON.stringify(c.versions) !== JSON.stringify(docVersions())) out.push(note("原始型錄版本與目前資料庫不同，重新選型前請複核。", "warn"));
 
@@ -96,9 +98,11 @@ export function render(app, params, route) {
     saveBtn.disabled = !ok;
     outputs.forEach((b) => { b.disabled = !ok; });
     warnBox.replaceChildren(ok ? "" : note("請填寫案件名稱、清單品項、型號與數量。", "warn"));
+    reviewBox.replaceChildren(checklistOnly(c) ? note("尚未完成驗算，匯出只列設備，不引用舊判定。", "warn") : "");
+    shortBox.replaceChildren(...shortages(c).map((x) => note(x + "。儲存與匯出將標示尚未驗算。", "warn")));
   }
   out.push(h("div.savebar", {}, stateText, btn("帶回重新評估", () => stage(pinned(c)), { disabled: !r.model }), saveBtn,
-    h("a", { href: "#/" + (isTests ? "projects" : "records") }, isTests ? "編輯 BOM 與匯出報告" : `測試紀錄（${c.tests.length} 筆）`)), warnBox);
+    h("a", { href: "#/" + (isTests ? "projects" : "records") }, isTests ? "編輯 BOM 與匯出報告" : `測試紀錄（${c.tests.length} 筆）`)), shortBox, warnBox);
 
   let sums = () => {};
   if (!isTests) {
@@ -116,7 +120,7 @@ export function render(app, params, route) {
     };
     const NUMS = { 數量: { min: 1, step: 1, int: true }, 庫存: { min: 0, step: 1, int: true }, 單位成本: { min: 0, step: 0.01 }, 單位報價: { min: 0, step: 0.01 } };
     const tbody = h("tbody");
-    const drawRows = () => tbody.replaceChildren(...c.bom.map((rw, i) => h("tr", {}, COLUMNS.map((k) => {
+    let drawRows = () => tbody.replaceChildren(...c.bom.map((rw, i) => h("tr", {}, COLUMNS.map((k) => {
       const spec = NUMS[k];
       const inp = h("input", spec ? { type: "number", min: spec.min, step: spec.step, value: rw[k] ?? "", placeholder: "待填" } : { type: "text", value: rw[k] ?? "", placeholder: "待填" });
       inp.addEventListener("change", () => {
@@ -128,15 +132,41 @@ export function render(app, params, route) {
           if (k === "數量" && v == null) v = 1;
           rw[k] = v; inp.value = v ?? "";
         } else rw[k] = inp.value;
-        saveCase(); status(); sums();
+        saveCase(); drawProvided(); status(); sums();
       });
       return h("td", {}, inp);
     }), h("td", {}, h("button.btn.small", { type: "button", title: "刪除此列", onclick: () => { c.bom.splice(i, 1); saveCase(); drawRows(); status(); sums(); } }, "✕")))));
+    // 客戶自備配件（與採購數量分開）
+    const providedBox = h("div");
+    const drawProvided = () => {
+      if (r.unverified || !(r.model in ITEMS) || !(r.driver in ITEMS)) { providedBox.replaceChildren(); return; }
+      const supplied = {}, fields = [];
+      for (const item of equipment(q, r).slice(1)) {
+        const model = item["型號"], bought = c.bom.filter((v) => v["型號"] === model).reduce((a, v) => a + (v["數量"] || 0), 0), gap = item["數量"] - bought;
+        if (gap <= 0) continue;
+        const cur = { n: Math.min(gap, (c.provided || {})[model] || 0) };
+        if (cur.n) supplied[model] = cur.n;
+        fields.push(numberBox(item["品項"] + " " + model + " 客供數量", () => cur.n, (v) => {
+          cur.n = v;
+          const p = { ...(c.provided || {}) };
+          if (v) p[model] = v; else delete p[model];
+          if (Object.keys(p).length) c.provided = p; else delete c.provided;
+          saveCase(); status();
+        }, { int: true, min: 0, max: gap, step: 1, fmt: "%d" }));
+      }
+      if (Object.keys(supplied).length) c.provided = supplied; else delete c.provided;
+      const d = h("details", { open: providedBox.firstChild?.open || null }, h("summary", {}, "客戶自備配件（與採購數量分開）"),
+        h("p.muted", {}, "請先從採購清單扣除客供數量，再逐項登記相同型號。客供數量會列在兩版報告，不計入報價。"), ...fields);
+      providedBox.replaceChildren(d);
+    };
+    const drawRows0 = drawRows;
+    drawRows = () => { drawRows0(); drawProvided(); };
     drawRows();
     const extra = h("input", { type: "text", list: "allmodels", placeholder: "輸入或選擇型號" });
     const dl = h("datalist", { id: "allmodels" }, Object.keys(ITEMS).map((m) => h("option", { value: m })));
     const bomPane = h("div", {}, h("p.muted", {}, "直接編輯表格，底部可加列。空白表示未報價，填 0 才會以零元計算。"),
       h("div.tablewrap.data.bomedit", {}, h("table", {}, h("thead", {}, h("tr", {}, [...COLUMNS, ""].map((k) => h("th", {}, k)))), tbody)),
+      providedBox,
       h("div.btnrow", {}, btn("＋ 新增空白列", () => { c.bom.push(row("", "", 1)); saveCase(); drawRows(); status(); })),
       h("div.fcols.n2", {}, h("label.field", {}, h("span", {}, "從產品庫加選設備"), extra, dl),
         btn("加入清單", () => { if (!(extra.value in ITEMS)) { alert("請選擇產品庫中的型號"); return; } c.bom.push(row(ITEMS[extra.value].group, extra.value, 1, "人工加選，請複核相容性")); saveCase(); drawRows(); status(); sums(); })),

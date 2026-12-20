@@ -113,7 +113,7 @@ export function fhRule(item, picks) {
 
 export function fhCameraRule(item, picks) {
   const host = first(picks, "主機");
-  if (!host) return [ANY, "先選主機"];
+  if (!host) return [ANY, "選好相機與數量後核對主機埠數"];
   const mp = item.mp || (item.x ? (item.x * item.y) / 1e6 : null);
   if (host.model.startsWith("FH-L") && mp == null) return [CHECK, "Lite 主機限 30／40 萬畫素相機，此型號畫素請查原頁"];
   if (host.model.startsWith("FH-L") && mp > 0.4) return [NO, "Lite 主機限 30／40 萬畫素相機"];
@@ -196,11 +196,23 @@ function common(cameraStep, lensTitle = "鏡頭", lensPool = lenses, lightPool =
   ];
 }
 
+export function hostRule(host, picks) {
+  const cameras = picks["相機"] || {}, n = Object.values(cameras).reduce((a, b) => a + b, 0);
+  if (!n) return [ANY, `支援最多 ${host.ports} 個埠，可先指定主機`];
+  if (n > host.ports) return [NO, `需至少 ${n} 埠，主機只有 ${host.ports} 埠`];
+  if (Object.entries(cameras).filter(([m]) => /S.?12$/.test(m)).reduce((a, [, q]) => a + q, 0) > 4) return [NO, "此系列每台主機限四台"];
+  for (const m of Object.keys(cameras)) {
+    const [status, reason] = fhCameraRule(ITEMS[m], { 主機: { [host.model]: 1 } });
+    if (status !== OK) return [status, reason];
+  }
+  return [OK, `一般取像 ${n} 台，主機 ${host.ports} 埠，另核對高速雙線需求`];
+}
+
 export function fhSteps() {
   const secs = ["I/O 線與端子", "螢幕與連接線", "網路與通訊", "AI USB 與授權", "儲存裝置", "開發軟體", "安裝與配件"];
   return [
-    step("主機", "FH 視覺控制器。相機台數上限依主機而定。", () => pool("fh", "主機"), anyRule, { single: true, role: "controller", optional: false }),
-    step("相機", "FH 專用相機，台數不可超過主機埠數。", () => pool("fh", "相機"), fhCameraRule, { role: "camera", base: "主機", optional: false }),
+    step("相機", "FH 專用相機，台數不可超過主機埠數。", () => pool("fh", "相機"), fhCameraRule, { role: "camera", optional: false }),
+    step("主機", "FH 視覺控制器。相機台數上限依主機而定。", () => pool("fh", "主機"), hostRule, { single: true, role: "controller", optional: false }),
     ...common("相機", "鏡頭", omronLenses, omronLights),
     step("相機線", "每台相機一條。高速模式單段 5 m 以內，延長單元依原頁核對。", () => pool("fh", "相機線"), fhRule, { base: "相機", optional: false }),
     ...secs.map((s) => step(s, `FH 型錄「${s}」全部品項。`, () => pool("fh", s), fhRule, { base: "主機" })),
@@ -230,8 +242,8 @@ export function pcSteps() {
   return [
     step("相機", "SENTECH 工業相機。面掃、線掃已建規格；其他系列可查原頁並加入清單。", () => pool("cameras", ...cams), anyRule, { single: true, role: "camera", optional: false }),
     ...common("相機"),
-    step("線材與配件", "依相機介面核對線材；原頁查型的線材請對照型錄頁。", () => pool("cameras", "線材與配件"), busRule("相機"), { base: "相機" }),
     step("影像輸出與擷取", "影像輸出、擷取卡等周邊，依系統架構選配。", () => pool("cameras", "影像輸出"), anyRule),
+    step("線材與配件", "依相機介面核對線材；原頁查型的線材請對照型錄頁。", () => pool("cameras", "線材與配件"), busRule("相機"), { base: "相機" }),
   ];
 }
 

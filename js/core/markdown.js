@@ -9,7 +9,7 @@ function inline(s) {
   return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<span data-math="${i}"></span>`);
 }
 
-const BLOCK = /^(#{1,6}\s|\||([-*]|\d+\.)\s)/;
+const BLOCK = /^(#{1,6}\s|\||>|([-*]|\d+\.)\s)/;
 
 export function markdown(src) {
   const maths = [];
@@ -21,6 +21,12 @@ export function markdown(src) {
     if (!t) { i++; continue; }
     let m;
     if ((m = t.match(/^(#{1,6})\s+(.*)$/))) { const n = Math.max(m[1].length, 3); html.push(`<h${n}>${inline(m[2])}</h${n}>`); i++; continue; }
+    if (t.startsWith(">")) {
+      const q = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) q.push(lines[i++].trim().replace(/^>\s?/, ""));
+      html.push(`<blockquote><p>${q.map(inline).join("<br>")}</p></blockquote>`);
+      continue;
+    }
     if (t.startsWith("|")) {
       const rows = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) rows.push(lines[i++].trim());

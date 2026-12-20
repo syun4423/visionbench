@@ -1,5 +1,6 @@
 // 2D：1. 解析度與視野、2. 鏡頭選型（對應 Python mvtk/formulas/resolution.py、lens.py）
-import { OK, WARN, NG, ValueError, needPositive, out, fixed } from "../core/py.js";
+import { OK, WARN, NG, ValueError, needPositive, out, fixed, wholePx } from "../core/py.js";
+import { circleFit, circleNote, EDGE, SHORT } from "../selection/circle.js";
 import C from "../data/constants.js";
 
 export function nearestFormat(diag) {
@@ -28,9 +29,9 @@ export default {
 
   req_pixels_defect({ fov_x, fov_y, defect, ppd }) {
     needPositive({ 視野寬: fov_x, 視野高: fov_y, 最小瑕疵: defect, 瑕疵涵蓋像素數: ppd });
-    const r = defect / ppd, nx = Math.ceil(fov_x / r), ny = Math.ceil(fov_y / r);
+    const r = defect / ppd, nx = wholePx(fov_x / r), ny = wholePx(fov_y / r);
     return [
-      out("所需像素解析度", r, "mm/px", null, "≤ 這個值才看得到瑕疵"),
+      out("所需像素解析度", r, "mm/px", null, "達到取樣目標後仍需試拍確認對比"),
       out("所需水平像素", nx, "px"), out("所需垂直像素", ny, "px"),
       out("所需總像素", (nx * ny) / 1e6, "MP", null, "選相機時兩個方向都要 ≥ 上面數值"),
     ];
@@ -56,7 +57,7 @@ export default {
   camera_count({ length, fov, overlap }) {
     needPositive({ 檢測總長: length, 單台FOV: fov });
     if (overlap >= fov) throw new ValueError("重疊量必須小於單台 FOV");
-    const n = length <= fov ? 1 : Math.ceil((length - overlap) / (fov - overlap));
+    const n = length <= fov ? 1 : wholePx((length - overlap) / (fov - overlap));
     const cover = n * fov - (n - 1) * overlap;
     return [out("所需相機（或拍照）數量", n, "台/次"), out("實際總涵蓋長度", cover, "mm"), out("多出的餘量", cover - length, "mm")];
   },
@@ -148,9 +149,8 @@ export default {
   image_circle({ px_h, px_v, pixel, circle }) {
     needPositive({ 水平像素: px_h, 垂直像素: px_v, 像素尺寸: pixel, 像圈: circle });
     const w = (px_h * pixel) / 1000, h = (px_v * pixel) / 1000, d = (w ** 2 + h ** 2) ** 0.5, ratio = circle / d;
-    const st = ratio >= 1 ? OK : ratio >= 0.95 ? WARN : NG;
-    return [out("感測器對角線", d, "mm"), out("鏡頭像圈", circle, "mm"),
-      out("像圈 / 對角線", ratio, "", st, st === OK ? "可用" : st === WARN ? "四角可能暗角" : "四角會出現黑角，需更換大像圈鏡頭")];
+    const fit = circleFit(d, circle), st = fit === EDGE ? WARN : fit === SHORT ? NG : OK;
+    return [out("感測器對角線", d, "mm"), out("鏡頭像圈", circle, "mm"), out("像圈 / 對角線", ratio, "", st, circleNote(d, circle))];
   },
 
   nyquist({ pixel, m }) {

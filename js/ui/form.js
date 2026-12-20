@@ -149,3 +149,31 @@ export function download(label, filename, content, mime = "text/plain;charset=ut
     },
   }, label);
 }
+
+/** st.multiselect：已選項目顯示為標籤，下拉選單加入其他選項 */
+export function multiSelect(label, options, selected, onChange, o = {}) {
+  const fmt = o.fmt || String;
+  const chips = selected.map((v) => h("span.chip", {}, fmt(v), h("button", { type: "button", "aria-label": "移除 " + fmt(v), onclick: () => onChange(selected.filter((x) => x !== v)) }, "×")));
+  const rest = options.filter((v) => !selected.includes(v));
+  const sel = h("select", { "aria-label": label, disabled: !rest.length || null }, h("option", { value: "" }, rest.length ? (o.placeholder || "Choose options") : "已全部選取"), rest.map((v, i) => h("option", { value: String(i) }, fmt(v))));
+  sel.addEventListener("change", () => { if (sel.value !== "") onChange([...selected, rest[+sel.value]]); });
+  return h("div.field", {}, labelRow(label, o.help), h("div.multiselect", {}, chips, sel));
+}
+
+/** st.table：含列索引的靜態表格。rows 為陣列的陣列 */
+export function staticTable(columns, rows) {
+  return h("div.tablewrap.static", {}, h("table", {}, h("thead", {}, h("tr", {}, h("th"), columns.map((c) => h("th", {}, c)))),
+    h("tbody", {}, rows.map((r, i) => h("tr", {}, h("th", {}, String(i)), r.map((v) => h("td", {}, v == null ? "" : String(v))))))));
+}
+
+/** st.slider：數值顯示在滑塊上方，放開滑塊時才回呼（與 Streamlit 相同） */
+export function slider(label, { min, max, step = 1, value, fmt = String, help }, onChange) {
+  const inp = h("input.st-range", { type: "range", min, max, step, value, "aria-label": label });
+  const bubble = h("span.st-thumbval");
+  const wrap = h("div.st-slider", {}, bubble, inp, h("div.st-ticks", {}, h("span", {}, fmt(min)), h("span", {}, fmt(max))));
+  const pos = () => { const p = (+inp.value - min) / (max - min || 1); wrap.style.setProperty("--p", p * 100 + "%"); wrap.style.setProperty("--f", String(p)); bubble.textContent = fmt(+inp.value); };
+  inp.addEventListener("input", pos);
+  inp.addEventListener("change", () => onChange(+inp.value));
+  pos();
+  return h("div.field.stslider", {}, labelRow(label, help), wrap);
+}

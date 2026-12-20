@@ -197,6 +197,7 @@ function figAiSamples({ per_cls = 200, n_cls = 4, rate_pct = 0.5, daily = 20000,
 }
 
 function figAiSplit({ total = 1500, train = 70, val = 15, aug = 5 }) {
+  if (total > 0 && train + val < 100) { train = (pyRound((total * train) / 100) * 100) / total; val = (pyRound((total * val) / 100) * 100) / total; }
   const W = 540, H = 150, test = Math.max(0, 100 - train - val), x0 = 30, bw = 480;
   let b = text(x0, 22, "資料集切分", 13, "start", INK, 700), x = x0;
   for (const [lab, p, col] of [["訓練", train, ACC], ["驗證", val, PURPLE], ["測試", test, OK]]) {
@@ -274,7 +275,7 @@ function figResize({ w = 5472, h = 3648, inp = 640, defect_px = 12, min_px = 8 }
   return svg(W, H, b);
 }
 
-function figTiles({ w = 5472, h = 3648, tile = 640, overlap = 64, ms = 8 }) {
+function figTiles({ w = 5472, h = 3648, tile = 640, overlap = 64, ms = 8, batch_ms_gain = 30 }) {
   const W = 540, H = 250, step = Math.max(tile - overlap, 1);
   const nx = w <= tile ? 1 : Math.ceil((w - overlap) / step), ny = h <= tile ? 1 : Math.ceil((h - overlap) / step);
   const s = Math.min(380 / Math.max(w, 1), 190 / Math.max(h, 1)), x0 = 30, y0 = 40;
@@ -284,11 +285,11 @@ function figTiles({ w = 5472, h = 3648, tile = 640, overlap = 64, ms = 8 }) {
     const tx = Math.min(i * step, Math.max(w - tile, 0)), ty = Math.min(j * step, Math.max(h - tile, 0));
     b += rect(x0 + tx * s, y0 + ty * s, Math.min(tile, w) * s, Math.min(tile, h) * s, "none", ACC, 0.8, 0, null, 0.8);
   }
-  b += rect(x0, y0, tile * s, tile * s, ACC_L, ACC, 1.8, 0, null, 0.7);
+  b += rect(x0, y0, Math.min(tile, w) * s, Math.min(tile, h) * s, ACC_L, ACC, 1.8, 0, null, 0.7);
   b += text(x0 + w * s + 12, 70, `切圖 ${int(tile)} px`, 12, "start", ACC, 700);
   b += text(x0 + w * s + 12, 92, `重疊 ${int(overlap)} px`, 12, "start", INK);
-  b += text(x0 + w * s + 12, 120, `≈ ${_f(nx * ny * ms)} ms`, 13, "start", INK, 700);
-  b += text(x0 + w * s + 12, 140, "（未計批次加速）", 10, "start", MUTED);
+  b += text(x0 + w * s + 12, 120, `≈ ${_f(nx * ny * ms * (1 - batch_ms_gain / 100))} ms`, 13, "start", INK, 700);
+  b += text(x0 + w * s + 12, 140, `批次節省 ${pyFormat(batch_ms_gain, "g")}%`, 10, "start", MUTED);
   return svg(W, H, b);
 }
 

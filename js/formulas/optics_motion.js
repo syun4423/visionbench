@@ -1,5 +1,5 @@
 // 2D：3. 景深與繞射、4. 動態取像、5. 線掃描、6. 頻寬節拍儲存（對應 dof.py、motion.py、linescan.py、system.py）
-import { OK, WARN, NG, ValueError, needPositive, out, fmtNum, pyFormat, pyRound } from "../core/py.js";
+import { OK, WARN, NG, ValueError, needPositive, out, fmtNum, pyFormat, pyRound, wholePx } from "../core/py.js";
 
 export const F_STOPS = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22];
 export const dofMm = (n, m, c) => (2 * n * c * (1 + m)) / m ** 2;
@@ -103,9 +103,9 @@ export default {
 
   rolling_shutter({ v, rows, line_time, r }) {
     needPositive({ 速度: v, 行數: rows, 單行讀出時間: line_time, 像素解析度: r });
-    const readout = rows * line_time, skew = (v * readout) / 1e6, px = skew / r, st = px <= 1 ? OK : px <= 5 ? WARN : NG;
-    return [out("整張讀出時間", readout / 1000, "ms"), out("頂部與底部時間差造成位移", skew, "mm"),
-      out("影像歪斜（變形）", px, "px", st, pick(st, { ok: "可忽略", warn: "明顯變形，量測不可用", ng: "嚴重變形，請改用全域快門" }))];
+    const readout = (rows - 1) * line_time, skew = (v * readout) / 1e6, px = skew / r, st = px <= 1 ? OK : px <= 5 ? WARN : NG;
+    return [out("首末行曝光起始時間差", readout / 1000, "ms"), out("頂部與底部時間差造成位移", skew, "mm"),
+      out("影像歪斜（變形）", px, "px", st, pick(st, { ok: "可忽略", warn: "明顯變形，量測不可用", ng: "嚴重變形，優先考慮全域快門" }), px >= 10 ? 2 : null)];
   },
 
   ls_line_rate({ fov, npx, v, max_khz }) {
@@ -145,7 +145,7 @@ export default {
 
   ls_image_size({ length, res, npx, bits, ncam }) {
     needPositive({ 檢測長度: length, 縱向解析度: res, 像素數: npx, 位元深度: bits, 相機數: ncam });
-    const lines = Math.ceil(length / res), mb = (lines * npx * bits) / 8 / 1e6;
+    const lines = wholePx(length / res), mb = (lines * npx * bits) / 8 / 1e6;
     return [out("每張影像行數（高度）", lines, "px"), out("單台影像尺寸", `${npx} × ${lines}`, "px"),
       out("單台影像大小", mb, "MB"), out("全部相機合計", mb * ncam, "MB"),
       out("每公尺資料量（全部相機）", ((npx * bits) / 8 / 1e6 / res) * 1000 * ncam, "MB/m")];
@@ -155,7 +155,7 @@ export default {
     needPositive({ 總寬度: width, 需求解析度: res, 像素數: npx });
     const cover = npx * res;
     if (overlap >= cover) throw new ValueError("重疊量大於單台涵蓋寬度");
-    const n = width <= cover ? 1 : Math.ceil((width - overlap) / (cover - overlap)), per = (width + (n - 1) * overlap) / n;
+    const n = width <= cover ? 1 : wholePx((width - overlap) / (cover - overlap)), per = (width + (n - 1) * overlap) / n;
     return [out("單台在需求解析度下可涵蓋", cover, "mm"), out("所需相機數", n, "台"),
       out("每台實際 FOV", per, "mm"), out("實際橫向解析度", (per / npx) * 1000, "µm/px")];
   },

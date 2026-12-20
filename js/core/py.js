@@ -99,7 +99,8 @@ export function needPositive(kw) {
   }
 }
 
-export const out = (label, value, unit = "", status = null, note = "") => ({ label, value, unit, status, note });
+export const out = (label, value, unit = "", status = null, note = "", decimals = null) => ({ label, value, unit, status, note, decimals });
+export const wholePx = (x) => Math.ceil(pyRound(x, 6));
 
 // ---- 數學函式（Python math 有、JS 沒有）
 /** erf：高精度（相對誤差約 1e-16），用級數與連分式。 */

@@ -1,5 +1,5 @@
 // 案件評估：面掃、線掃（對應 Python mvtk/evaluate.py）
-import { NG, OK, WARN, ValueError, div, fixed, out, pyFormat, pyRound } from "../core/py.js";
+import { NG, OK, WARN, ValueError, div, fixed, out, pyFormat, pyRound, wholePx } from "../core/py.js";
 import C from "../data/constants.js";
 import { nearestFocal } from "../formulas/basic.js";
 import { F_STOPS, airyUm, bwStatus, dofMm, exposureStatus, lineRateStatus } from "../formulas/optics_motion.js";
@@ -70,7 +70,7 @@ function areaPlan(s, needX, needY, rReq, ov) {
   for (const rot of [false, true]) {
     const [H, V] = rot ? [s.v, s.h] : [s.h, s.v], cx = H * rReq, cy = V * rReq;
     if (cx <= ov || cy <= ov) continue;
-    const nx = needX <= cx ? 1 : Math.ceil((needX - ov) / (cx - ov)), ny = needY <= cy ? 1 : Math.ceil((needY - ov) / (cy - ov));
+    const nx = needX <= cx ? 1 : wholePx((needX - ov) / (cx - ov)), ny = needY <= cy ? 1 : wholePx((needY - ov) / (cy - ov));
     const fx = (needX + (nx - 1) * ov) / nx, fy = (needY + (ny - 1) * ov) / ny, r = Math.max(fx / H, fy / V);
     const plan = { sensor: s, rot, H, V, nx, ny, n: nx * ny, r, fov_x: H * r, fov_y: V * r };
     if (!best || plan.n < best.n || (plan.n === best.n && r < best.r)) best = plan;
@@ -96,7 +96,7 @@ export function evaluateArea(input) {
     out("瑕疵需求解析度", rDef * 1000, "µm/px", null, `${g(inp.defect)} mm ÷ ${g(inp.ppd)} px`)];
   if (inp.tol > 0) items.push(out("量測需求解析度", rMeas * 1000, "µm/px", null, `公差 ${g(inp.tol)} ÷ ${g(inp.ratio)} ÷ 次像素 ${g(inp.subpix)}`));
   items.push(out("最終需求解析度", rReq * 1000, "µm/px"));
-  items.push(out("單台所需像素（不分割）", `${Math.ceil(needX / rReq)} × ${Math.ceil(needY / rReq)}`, "px"));
+  items.push(out("單台所需像素（不分割）", `${wholePx(needX / rReq)} × ${wholePx(needY / rReq)}`, "px"));
   secs.push(section("1. 解析度需求", items, ["req_pixels_defect", "accuracy_rule", "fov_from_object"]));
 
   const r = chosen.r, nCam = chosen.n;
@@ -107,7 +107,7 @@ export function evaluateArea(input) {
     out("實際像素解析度", r * 1000, "µm/px"),
     out("瑕疵實際涵蓋像素", inp.defect / r, "px", inp.defect / r >= inp.ppd * 0.999 ? OK : NG)];
   if (chosen.rot) items.push(out("安裝方向", "相機旋轉 90°（長邊對工件長邊）", ""));
-  if (inp.speed > 0 && s.shutter !== "Global") items.push(out("快門", "捲簾快門拍攝移動物會變形", "", NG));
+  if (inp.speed > 0 && s.shutter !== "Global") items.push(out("快門", "捲簾快門有行間錯位風險，請核對容許誤差並試拍", "", WARN));
   secs.push(section("2. 相機選型", items, ["sensor_size", "camera_count"]));
 
   const [m, fStd, wdUsed, lensOuts] = lensFor((chosen.H * s.pixel) / 1000, chosen.fov_x, inp.wd, chosen.H);
@@ -161,7 +161,7 @@ export const LINE_LABELS = { width: ["檢測寬度", "mm"], margin: ["寬度餘�
 function linePlan(s, need, rReq, ov, v) {
   const cover = s.n * rReq;
   if (cover <= ov) return null;
-  const n = need <= cover ? 1 : Math.ceil((need - ov) / (cover - ov)), per = (need + (n - 1) * ov) / n, r = per / s.n;
+  const n = need <= cover ? 1 : wholePx((need - ov) / (cover - ov)), per = (need + (n - 1) * ov) / n, r = per / s.n;
   const needHz = v / r, maxHz = s.max_khz * 1000;
   let along, hz, st, note;
   if (needHz <= maxHz) { along = r; hz = needHz; [st, note] = lineRateStatus(needHz, maxHz); }
@@ -182,7 +182,7 @@ export function evaluateLine(input) {
   const s = chosen.sensor, secs = [];
   secs.push(section("1. 解析度需求", [out("需涵蓋寬度（含餘量）", need, "mm"),
     out("需求解析度（橫向、縱向）", rReq * 1000, "µm/px", null, `${g(inp.defect)} mm ÷ ${g(inp.ppd)} px`),
-    out("單台所需像素（不分割）", Math.ceil(need / rReq), "px")], ["req_pixels_defect", "ls_cameras"]));
+    out("單台所需像素（不分割）", wholePx(need / rReq), "px")], ["req_pixels_defect", "ls_cameras"]));
   const n = chosen.n;
   const items = [out("建議相機", s.label, ""), out("感測器長度", s.length_mm, "mm"),
     out("相機數量", n, "台", n === 1 ? OK : WARN, n === 1 ? "" : "多台需同一編碼器同步觸發"), out("每台 FOV", chosen.per, "mm"),
@@ -199,7 +199,7 @@ export function evaluateLine(input) {
   secs.push(section("5. 曝光與光源", [out("最大曝光時間（行週期）", tMax, "µs", st, note), out("光源建議", "高亮度線光源（聚光型）＋平場校正", ""),
     out("光圈", `F${g(nF)}`, "", null, "線掃描曝光短，光圈不宜過小")], ["ls_line_rate", "exposure_equiv"]));
   const cap = C.interfaces[inp.interface], bw = ((s.n * inp.bits) / 8) * chosen.hz / 1e6, [stBw, noteBw] = bwStatus(bw, cap);
-  const frameLines = Math.ceil(inp.frame_len / chosen.along), frameMb = (frameLines * s.n * inp.bits) / 8 / 1e6;
+  const frameLines = wholePx(inp.frame_len / chosen.along), frameMb = (frameLines * s.n * inp.bits) / 8 / 1e6;
   const frameTime = (inp.frame_len / inp.speed) * 1000, u = inp.proc_ms / frameTime, stP = u <= 0.8 ? OK : u <= 1 ? WARN : NG;
   secs.push(section("6. 頻寬、資料量與處理時間", [out("每台所需頻寬", bw, "MB/s", stBw, `${inp.interface}：${noteBw}`),
     out("每幀影像", `${s.n} × ${frameLines}`, "px", null, `${fixed(frameMb, 1)} MB`), out("每幀產生時間", frameTime, "ms"),

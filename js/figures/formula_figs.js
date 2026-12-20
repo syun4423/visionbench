@@ -1,6 +1,7 @@
 // 公式圖解（對應 Python mvtk/figures/formula_figs.py）：輸入數值改變時圖跟著變。
 // Python 版遇到除以 0 等錯誤會不畫圖（回傳 None），這裡用 dv()/log() 丟錯來保持一致。
 import { fixed, pyFormat, pyRound } from "../core/py.js";
+import { circleFit, EDGE } from "../selection/circle.js";
 import { ACC, ACC_L, FILL, INK, LIGHT, LIGHT_L, MUTED, NG, OBJ, OK, SOFT, WARN, camera, circle, hdim, lightRays,
   line, path, poly, rect, svg, text, vdim, fl } from "./svg.js";
 
@@ -173,15 +174,15 @@ function figExtension({ f = 25, wd = 80, mod = 100 }) {
 
 function figImageCircle({ px_h = 4096, px_v = 3000, pixel = 3.45, circle: cdIn }) {
   const cd = cdIn === undefined ? 16 : cdIn, W = 540, H = 260, w = (px_h * pixel) / 1000, h = (px_v * pixel) / 1000;
-  const d = Math.hypot(w, h), s = dv(200, Math.max(cd, d)), cx = 200, cy = 130, ok = cd >= d;
+  const d = Math.hypot(w, h), s = dv(200, Math.max(cd, d)), cx = 200, cy = 130, ok = cd >= d, edge = circleFit(d, cd) === EDGE, risk = edge ? WARN : NG;
   let b = circle(cx, cy, (cd * s) / 2, ACC_L, ACC, 2);
   b += rect(cx - (w * s) / 2, cy - (h * s) / 2, w * s, h * s, "#475569", INK, 1.5, 0, null, 0.85);
-  if (!ok) for (const sx of [-1, 1]) for (const sy of [-1, 1]) b += circle(cx + (sx * w * s) / 2, cy + (sy * h * s) / 2, 7, NG, NG, 1, 0.8);
+  if (!ok) for (const sx of [-1, 1]) for (const sy of [-1, 1]) b += circle(cx + (sx * w * s) / 2, cy + (sy * h * s) / 2, 7, risk, risk, 1, 0.8);
   b += text(cx, cy, "感測器", 12, "middle", "#fff", 600);
   b += text(370, 90, `像圈 φ ${_f(cd)} mm`, 13, "start", ACC, 700);
-  b += text(370, 115, `感測器對角 ${_f(d)} mm`, 13, "start", INK);
-  b += text(370, 150, ok ? "✓ 完整涵蓋" : "✗ 四角落在像圈外", 14, "start", ok ? OK : NG, 700);
-  if (!ok) b += text(370, 172, "→ 出現暗角／黑角", 12, "start", NG);
+  b += text(370, 115, `感測器對角 ${fixed(d, 3)} mm`, 13, "start", INK);
+  b += text(370, 150, ok ? "✓ 完整涵蓋" : edge ? "像圈臨界" : "標稱像圈不足", 14, "start", ok ? OK : risk, 700);
+  if (!ok) b += text(370, 172, "→ 核對四角亮度與清晰度", 12, "start", risk);
   return svg(W, H, b);
 }
 
@@ -300,13 +301,13 @@ function figFps({ v = 500, fov = 60, overlap = 5, cam_fps = 30 }) {
 }
 
 function figRolling({ v = 200, rows = 3000, line_time = 10, r = 0.05 }) {
-  const W = 540, H = 220, skew = r ? (v * rows * line_time) / 1e6 / r : 0, sk = clamp(skew / 3, 0, 70);
+  const W = 540, H = 220, skew = r ? (v * (rows - 1) * line_time) / 1e6 / r : 0, sk = clamp(skew / 3, 0, 70);
   let b = text(135, 20, "全域快門：同時曝光", 13, "middle", INK, 700) + text(400, 20, "捲簾快門：逐行曝光", 13, "middle", INK, 700);
   b += rect(85, 50, 100, 100, ACC_L, ACC, 2);
   b += poly([[350, 50], [450, 50], [450 + sk, 150], [350 + sk, 150]], sk > 3 ? "#fee2e2" : ACC_L, sk > 3 ? NG : ACC, 2);
   for (let j = 1; j < 10; j++) { const y = 50 + j * 10; b += line(330, y, 520, y, MUTED, 0.6, "2 3"); }
   b += line(310, 55, 310, 145, INK, 1.2, null, "end") + text(304, 100, "讀出順序", 10, "end", MUTED);
-  b += text(400, 178, `歪斜 ≈ ${_f(skew)} px`, 14, "middle", skew > 5 ? NG : skew > 1 ? WARN : OK, 700);
+  b += text(400, 178, `歪斜 ≈ ${fixed(skew, 2)} px`, 14, "middle", skew > 5 ? NG : skew > 1 ? WARN : OK, 700);
   b += text(135, 178, "形狀正確", 14, "middle", OK, 700);
   b += line(220, 200, 320, 200, INK, 1.5, null, "end") + text(270, 188, "物體移動", 10, "middle", MUTED);
   return svg(W, H, b);

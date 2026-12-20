@@ -1,6 +1,6 @@
 // 共用顯示元件：頁首、圖解（點擊放大）、結果列表、折線圖。
 import { h } from "../core/dom.js";
-import { fmtNum } from "../core/py.js";
+import { fmtNum, pyFormat } from "../core/py.js";
 
 export const STATUS_TEXT = { ok: "可行", warn: "注意", ng: "不可行" };
 const RANK = { ok: 0, warn: 1, ng: 2 };
@@ -15,7 +15,7 @@ export const worst = (outs) => outs.map((o) => o.status).filter(Boolean).sort((a
 
 /** 輸出值顯示文字（對應 Python Out.text） */
 export function outText(o) {
-  const v = typeof o.value === "number" ? fmtNum(o.value) : String(o.value);
+  const v = typeof o.value === "number" ? (o.decimals == null ? fmtNum(o.value) : pyFormat(o.value, `,.${o.decimals}f`)) : String(o.value);
   return `${v} ${o.unit || ""}`.trim();
 }
 

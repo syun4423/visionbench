@@ -7,7 +7,8 @@ import { taskForCamera } from "./workspace.js";
 import { checked } from "./bench.js";
 import { equipment, versions } from "./projects.js";
 
-export const fromQuick = (i, wd, exposure, task) => ({ ...DEFAULT, name: "實務速算", task, width: i.width, height: i.height, position: i.position,
+export const fromQuick = (i, wd, exposure, task) => ({ ...DEFAULT, name: "實務速算", task, width: i.width, height: i.height,
+  motion_px: i.motion_px, subpix: i.subpixel || 1.0, shots: i.shots, position: i.position,
   margin: i.margin, defect: i.defect, px: i.defect_px, wd, depth: i.height_var, speed: i.speed, fps: (i.ppm * i.shots) / 60,
   proc: i.process_ms / i.shots, expo: exposure * 1000, tol: 2 * i.tolerance });
 
