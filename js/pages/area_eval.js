@@ -36,13 +36,13 @@ export function render(app, params = {}) {
       const G = { ...F };
       for (const k of ["num", "int", "select", "toggle"]) G[k] = (...a) => { const el = F[k](...a); el.addEventListener("input", showConv); el.addEventListener("change", showConv); return el; };
       return h("div.stack", {},
-        h("div.grid2", {},
+        h("div.grid2.gap-m", {},
           card("① 工件與瑕疵", cols(G.num("obj_l", "工件長（mm）", { min: 0.1 }), G.num("obj_w", "工件寬（mm）", { min: 0.1 })),
             cols(G.num("margin", "定位餘量（%）", { min: 0, max: 200, help: "工件位置偏差、治具公差，常用 10~20%" }), G.num("overlap", "多相機重疊（mm）", { min: 0 })),
             cols(G.num("defect", "最小瑕疵（mm）", { min: 0.0001, fmt: "%.4f" }), G.num("ppd", "瑕疵涵蓋像素（px）", { min: 1, max: 50, step: 0.5, help: "一般 3~4 px；低對比或要分類 ≥ 5 px" }))),
           card("② 尺寸量測（非量測案件公差填 0）", G.num("tol", "量測公差帶（mm）", { min: 0, fmt: "%.4f", help: "例如 ±0.05 mm 則填 0.1；填 0 代表只做外觀檢查" }),
             cols(G.num("ratio", "量測能力比 n:1", { min: 1, max: 50, step: 1 }), G.num("subpix", "次像素係數", { min: 0.05, max: 1, step: 0.05, help: "保守 1.0、一般 0.5、理想 0.1~0.25" })))),
-        h("div.grid2", {},
+        h("div.grid2.gap-m", {},
           card("③ 光學條件", cols(G.num("wd", "工作距離 WD（mm）", { min: 1 }), G.num("dof_req", "需求景深／高低差（mm）", { min: 0 })),
             cols(G.num("k_coc", "容許模糊（px）", { min: 0.5, max: 5, step: 0.5 }), G.select("wl_name", "光源波長", WL))),
           card("④ 動態與產能", cols(G.num("speed", "移動速度（mm/s，0 = 靜止）", { min: 0 }), G.num("blur", "容許動態模糊（px）", { min: 0.1, max: 10, step: 0.1 })),

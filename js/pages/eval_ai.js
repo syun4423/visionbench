@@ -28,13 +28,13 @@ export function render(app) {
       const mIn = F.select("model_in", "模型輸入尺寸（px）", [224, 256, 512, 640, 1024, 1280]);
       mIn.addEventListener("change", drawOv); drawOv();
       return h("div.stack", {},
-        h("div.grid2", {},
+        h("div.grid2.gap-m", {},
           card("① 瑕疵與資料", cols(F.int("n_cls", "瑕疵類別數", { min: 1, max: 50 }), F.num("rate_pct", "不良率（%）", { fmt: "%.4f", min: 0.0001, max: 100 })),
             cols(F.int("daily", "日產量（pcs）", { min: 1 }), F.int("ng_have", "現有 NG 影像（張）", { min: 0 })), F.toggle("need_size", "需要量測瑕疵大小／面積")),
           card("② 影像", cols(F.int("img_w", "影像寬（px）", { min: 64 }), F.int("img_h", "影像高（px）", { min: 64 })),
             cols(F.num("defect_px", "最小瑕疵在原圖（px）", { min: 0.5 }), mIn),
             cols(F.num("roi_pct", "需檢查區域佔畫面（%）", { min: 1, max: 100, help: "先定位工件只切有工件的區域，可減少切圖數" }), ovBox))),
-        h("div.grid2", {},
+        h("div.grid2.gap-m", {},
           card("③ 產能與硬體", cols(F.num("ppm", "產能（pcs/min）", { min: 0.1 }), F.int("img_per_part", "每件影像數", { min: 1, max: 100 })),
             cols(F.select("hw", "推論硬體", Object.keys(AI_HARDWARE)), F.select("model", "模型規模", Object.keys(AI_MODELS))),
             F.num("infer_ms", "實測單張推論時間（ms，0 = 用算力估算）", { min: 0 })),

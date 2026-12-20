@@ -41,12 +41,12 @@ export function render(app) {
       enc.addEventListener("change", drawEnc);
       drawSpeed(); drawEnc();
       return h("div.stack", {},
-        h("div.grid2", {},
+        h("div.grid2.gap-m", {},
           card("① 檢測需求", cols(F.num("width", "檢測寬度（mm）", { min: 1 }), F.num("margin", "寬度餘量（%）", { min: 0, max: 100,
             help: "材料蛇行、邊緣檢測。線掃只需預留寬度方向（長度方向連續取像），所以通常 3～5%，比面掃的定位餘量（約 15%）小。" })),
           cols(F.num("defect", "最小瑕疵（mm）", { min: 0.001, fmt: "%.4f" }), F.num("ppd", "瑕疵涵蓋像素（px）", { min: 1, max: 50, step: 0.5 }))),
           card("② 速度", unit, speedBox)),
-        h("div.grid2", {},
+        h("div.grid2.gap-m", {},
           card("③ 光學條件", cols(F.num("wd", "工作距離 WD（mm）", { min: 1 }), F.num("dof_req", "需求景深／材料跳動（mm）", { min: 0 })),
             cols(F.num("overlap", "相機間重疊（mm）", { min: 0 }), F.num("k_coc", "容許模糊（px）", { min: 0.5, max: 5, step: 0.5 })), F.select("wl_name", "光源波長", WL)),
           card("④ 系統條件", cols(F.select("interface", "相機介面", IFS), F.select("bits", "位元深度", [8, 10, 12, 24])),

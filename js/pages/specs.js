@@ -36,7 +36,7 @@ function body(dom, tab) {
       h("div", {}, h("b", {}, "模型規模（輸入 640 時）"), dataTable(Object.entries(AI_MODELS).map(([k, v]) => ({ 規模: k, GFLOPs: v[0], "參數量 M": v[1] }))))),
       h("p.muted", {}, "硬體等級與模型規模為通用分級，用於粗估；請以實際硬體 benchmark 為準。")];
   }
-  if (tab === 0) return [h("p.muted", {}, "打光決定 70% 的成敗：依瑕疵特性選擇光源型式。"), h("div.grid2", {}, FIGS.lighting.map(([, svg]) => h("div.card", {}, figure(svg))))];
+  if (tab === 0) return [h("p.muted", {}, "打光決定 70% 的成敗：依瑕疵特性選擇光源型式。"), h("div.grid2.gap-m", {}, FIGS.lighting.map(([, svg]) => h("div.card", {}, figure(svg))))];
   if (tab === 1) return [dataTable(AREA_SENSORS.map((s) => ({ 感測器: s.name, 像素: `${s.h} × ${s.v}`, MP: r(s.mp, 1), "像素尺寸 µm": s.pixel, "寬 mm": r(s.width_mm, 2), "高 mm": r(s.height_mm, 2),
     "對角 mm": r(s.diag_mm, 1), 光學格式: s.fmt, 快門: s.shutter, "Nyquist lp/mm": Math.round(1000 / (2 * s.pixel)) }))), h("p.muted", {}, "光學格式依對角線推估；同一感測器在不同相機廠牌的幀率與介面不同。")];
   if (tab === 2) return [dataTable(LINE_SENSORS.map((s) => ({ 類型: s.name, 像素數: s.n, "像素尺寸 µm": s.pixel, "感測器長 mm": r(s.length_mm, 1), "典型最大行頻 kHz": s.max_khz })))];

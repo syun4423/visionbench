@@ -56,7 +56,7 @@ export function render(app, params) {
     };
     const sl = stSlider(p.label, { min: p.lo, max: p.hi, step: p.step, value: val, fmt: (x) => pyFormat(x, ".2f") }, (v) => { P.play = { ...P.play, [ch.key]: v }; redraw(v); });
     redraw(val);
-    out.push(h("div.grid2.play", {}, story, h("div.card", {}, section("🎚️ 拖拖看"), sl, res)));
+    out.push(h("div.grid2.play.gap-l", {}, story, h("div.card", {}, section("🎚️ 拖拖看"), sl, res)));
   } else out.push(story);
 
   // 各章專屬圖表與章內練習（選擇技術路線一章練習在前）
@@ -88,14 +88,14 @@ export function render(app, params) {
   if (ch.key === "report") tools.append(h("a.btn.primary.wide", { href: "#/area_eval?case=beginner" }, "📷 帶入範例案件到 2D 面掃描評估　↗"));
   for (const [pg, label, icon] of ch.links) if (pg !== "area_eval") tools.append(h("p", {}, h("a", { href: "#/" + pg }, (icon && !icon.startsWith(":") ? icon + " " : "") + label)));
   if (ch.game) tools.append(h("p.muted", {}, `🎮 想動手玩？${ch.game}`));
-  out.push(h("div.grid2", {}, terms, tools));
+  out.push(h("div.grid2.gap-l", {}, terms, tools));
 
   // 常見誤解
-  out.push(section("🙅 常見誤解"), h("div.grid2", {}, ch.myths.map(([myth, truth]) => kpi("❌ 誤解", myth, "✅ " + truth, "ng"))));
+  out.push(section("🙅 常見誤解"), h("div.grid2.gap-m", {}, ch.myths.map(([myth, truth]) => kpi("❌ 誤解", myth, "✅ " + truth, "ng"))));
 
   // 小測驗
   out.push(section("✍️ 小測驗", done.has(ch.key) ? "ok" : null));
-  const quiz = h("div.grid2");
+  const quiz = h("div.grid2.gap-m");
   let right = 0;
   ch.quiz.forEach((qz, i) => {
     const key = `${ch.key}.${i}`, ans = P.answers[key];

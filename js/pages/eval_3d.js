@@ -38,7 +38,7 @@ export function render(app) {
       const motion = F.select("motion", "工件狀態", MOTIONS); motion.addEventListener("change", drawMotion);
       drawZ(); drawMotion();
       return h("div.stack", {},
-        h("div.grid2", {},
+        h("div.grid2.gap-m", {},
           card("① 檢測目的與範圍", F.select("purpose", "檢測目的", PURPOSES_3D),
             cols(F.num("size_x", "檢測寬度 X（mm）", { min: 1, help: "垂直移動方向" }), F.num("size_y", "檢測長度 Y（mm）", { min: 1, help: "沿移動方向" })),
             cols(F.num("z_range", "高度範圍（mm）", { min: 0.1, help: "工件高低差＋擺放誤差＋振動" }), F.num("xy_res", "需求 XY 點距（mm）", { min: 0, fmt: "%.3f", help: "最小特徵 ÷ 3 左右；0 = 不限制" }))),

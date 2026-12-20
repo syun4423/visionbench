@@ -226,7 +226,6 @@ html[data-vb-theme=ukiyo] .qk-pop-def > span {background:#142f48;color:#fff6dc;b
 html[data-vb-theme=ukiyo] .qk-pop-def b {color:#142f48;font-family:"Songti TC",serif}
 
 /* 說明問號與淺底上的判定文字 */
-html main .qk-grid .qk-tip > i {opacity:1}
 html[data-vb-theme] main .qk-pick b.qk-ok {color:#175c3c}
 html[data-vb-theme] main .qk-pick b.qk-ng {color:#992817}
 html[data-vb-theme] main :is(.qk-badge.qk-warn,.qk-s-warn .qk-verdict) {color:#171207}

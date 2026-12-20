@@ -284,3 +284,65 @@ a.pagelink:hover {background:var(--vb-tint)}
 @media (max-width:640px){.cols-32{grid-template-columns:1fr}}
 .md blockquote {margin:16px 0;padding-left:12px;border-left:2px solid var(--vb-rule);opacity:.6}
 .st-progress .bar {background:#152033}
+
+/* ===== 第二輪對照（以原版逐元素量測為準） ===== */
+/* Streamlit 粗體為 600；按鈕外框 16px、文字 14px／22.4px */
+b,strong {font-weight:600}
+.btn {font-size:14px;line-height:22.4px}
+.btn.link {min-height:40px;padding:4px 12px;border:1px solid var(--vb-rule);background:var(--vb-card);color:var(--vb-ink)}
+.btn.link:hover {border-color:var(--vb-link);color:var(--vb-link)}
+/* st.caption：本文色＋60% 不透明 */
+.muted,small.muted,p.muted {color:var(--vb-ink);opacity:.6;font-size:14px;line-height:22.4px}
+/* 提示框（原版深色主題實際色碼） */
+.note,.note.info {background:#1e2a3d;color:#85b8f8}
+.note.ok {background:#0e2f24;color:#7ed5b0;border:0}
+.note.warn {background:#302917;color:#fbd54f;border:0}
+.note.err {background:#412023;color:#f2919a;border:0}
+/* 側欄目前子頁 */
+.sidebar .navsub a[aria-current=page] {color:var(--vb-link)}
+/* KaTeX：原版 1.21em */
+.katex {font-size:1.21em}
+/* 產品型錄（views/products.py 的樣式） */
+.cat-name {font:700 1.3rem Menlo,monospace;color:#8fc2ff}
+.cat-spec {font-size:.91rem;line-height:1.45}
+.cat-spec div {padding:.33rem .25rem}
+.cat-spec div:nth-child(odd) {color:#a7bad5}
+.cat-eyebrow {color:#5ae4dd;letter-spacing:.03em;margin-bottom:.35rem}
+.shelfbtns .btn {justify-content:flex-start;text-align:left;min-height:2.75rem;padding:.45rem .7rem;font-weight:600}
+.shelfbtns .btn b {font:600 .78rem Menlo,monospace;opacity:.76}
+.rowbtn {justify-content:flex-start;text-align:left;padding:.38rem .6rem;min-height:2.65rem;font-size:.83rem}
+.rowbtn strong,.rowbtn b {font:600 .88rem Menlo,monospace;overflow-wrap:anywhere}
+.rows {gap:.36rem}
+/* st.expander：標題文字 14px；有 icon 時以 icon 取代箭頭 */
+main details:not(.sym):not(.navgroup) > summary {font-size:14px}
+main details.iconexp > summary::before {content:none!important}
+main details.iconexp > summary {gap:12px}
+/* st.button(type="tertiary")：無框、本文色、40px 高、16px 間距 */
+.btn.tertiary {display:flex;justify-content:flex-start;min-height:40px;padding:0;border:0;background:none;color:var(--vb-ink);margin-top:16px}
+.btn.tertiary:hover {color:var(--vb-link);background:none}
+.card > b + .btn.tertiary {margin-top:8px}
+:is(.qk-grid,.qk-summary,.qk-inputs) :is(b,strong) {font-weight:700}
+.banner .muted {opacity:1;color:#a7bad5;font-size:.9rem}
+.banner.point b {font-weight:800}
+a.pagelink {font-size:14px}
+/* 空的錯誤訊息不佔高度（原版數字欄總高 68px） */
+.field small.err:empty {display:none}
+/* st.expander 內容：16px 內距 */
+main details[open]:not(.sym):not(.navgroup) > :not(summary) {margin-left:16px;margin-right:16px}
+main details[open]:not(.sym):not(.navgroup) > summary + * {margin-top:16px}
+main details[open]:not(.sym):not(.navgroup) {padding-bottom:16px}
+/* st.columns(3) + width="stretch" 的按鈕列 */
+.cols3 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 1rem}
+.cols3.stretch > .btn {width:100%}
+/* st.columns gap：small 16px、medium 32px、large 64px（量自原版） */
+.gap-m {gap:2rem!important}
+.gap-l {gap:4rem!important}
+.catgrid,.cols-32 {gap:2rem}
+.qk-layout {gap:4rem}
+.grid2.play {grid-template-columns:1.15fr 1fr}
+/* 原版型錄分類鈕與結果列文字置中 */
+.shelfbtns .btn {justify-content:center;text-align:center}
+.rowbtn {justify-content:center;text-align:center}
+@media (max-width:900px){.gap-l{gap:1rem!important}}
+.starter-btns button {font-size:14px}
+.starter-h strong {font-weight:700}

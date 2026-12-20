@@ -78,8 +78,9 @@ export function bench(app, route, description, build) {
         cb.addEventListener("change", () => { make.disabled = !cb.checked; });
         out.push(h("label.toggle", {}, cb, "建立草稿時取代目前尚未儲存的專案"));
       }
-      out.push(h("div.btnrow", {}, btn("帶入方案評估", () => stage(pq), { primary: true }), btn("加入多方案比較", () => { const e = addComparison(c); if (e) alert(e); }),
-        nextTool ? btn("前往" + TITLES[nextTool], () => startTool(nextTool, null, q)) : null, isCode ? make : null));
+      // 原版 st.columns(3) 並以 width="stretch" 撐滿各欄
+      const third = nextTool ? btn("前往" + TITLES[nextTool], () => startTool(nextTool, null, q)) : isCode ? make : h("div");
+      out.push(h("div.cols3.stretch", {}, btn("帶入方案評估", () => stage(pq), { primary: true }), btn("加入多方案比較", () => { const e = addComparison(c); if (e) alert(e); }), third));
       return h("div", {}, out);
     },
   };

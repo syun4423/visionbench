@@ -93,7 +93,7 @@ export function render(app, params = {}) {
       const cols = [["程度", "level"], ["領域", "domain"], ["分類", "cat"], ["中文", "zh"], ["English", "en"], ["日本語", "ja"], ["定義", "d"], ["實務重點", "tip"]];
       body = h("div.tablewrap", {}, h("table", {}, h("thead", {}, h("tr", {}, cols.map(([c]) => h("th", {}, c)))),
         h("tbody", {}, items.map((t) => h("tr", {}, cols.map(([, k]) => h("td", {}, t[k])))))));
-    } else body = h("div.grid2", {}, items.map((t) => card(t, cross || cat === ALL)));
+    } else body = h("div.grid2.gap-m", {}, items.map((t) => card(t, cross || cat === ALL)));
 
     const csv = () => {
       const cols = ["level", "domain", "cat", "zh", "en", "ja", "d", "tip"];

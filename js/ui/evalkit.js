@@ -41,7 +41,7 @@ export function renderSummary(res, kpis) {
       h("div.rows", {}, issues.map(([s, sec, lab, note]) => h("div.row", {}, h("div.l", {}, `${sec} › ${lab}`, h("small", {}, note)), h("div.v", {}, pill(s)))))) : null);
 }
 
-export const renderSections = (res) => h("div.grid2", {}, res.sections.map((s) => h("div.card", {}, section(s.title, s.status), outRows(s.items))));
+export const renderSections = (res) => h("div.grid2.gap-m", {}, res.sections.map((s) => h("div.card", {}, section(s.title, s.status), outRows(s.items))));
 
 // ---------------------------------------------------------------- HTML 報告
 const BADGE = { ok: ["可行", "ok"], warn: ["注意", "warn"], ng: ["不可行", "ng"] };

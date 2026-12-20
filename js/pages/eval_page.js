@@ -39,7 +39,7 @@ export function evalPage(app, cfg) {
     if (i === 0) return inputPane;
     if (error || !res) return h("div.note.err", {}, `無法評估：${error}`);
     if (i === 1) return h("div", {}, h("p.muted", {}, cfg.figCaption),
-      h("div.grid2", {}, EVAL_FIGS[res.kind].map((fn) => h("div.card", {}, figure(fn(res.extra))))));
+      h("div.grid2.gap-m", {}, EVAL_FIGS[res.kind].map((fn) => h("div.card", {}, figure(fn(res.extra))))));
     if (i === 2) return renderSections(res);
     if (i === 3) {
       const labels = auto.candidates.map((c) => c[cfg.candKey]);
