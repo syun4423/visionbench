@@ -63,12 +63,12 @@ export function render(app, params, route) {
       btn("套用 20 mm 讀碼範例", () => replace({ width: 20.0, height: 15.0, defect: 0.25, px: 3.0, wd: 120.0, depth: 2.0, speed: 0.0, fps: 5.0, camera: kit ? "FQ2-S40050F-08M" : "",
         lens: "", global_only: false, controller: "", ai: "不指定", bus: "不限", color: "不限", io: "不限", net: "不限" }))));
     out.push(h("div.fcols.n3", {},
-      h("div", {}, h("b", {}, "01　檢測範圍"), F.num("width", "檢測寬度 mm", { min: 0.001 }), F.num("height", linear ? "取像長度 mm" : "檢測高度 mm", { min: 0.001 }),
-        F.num("position", "定位誤差 ±mm", { min: 0 }), F.num("margin", "視野餘量 %", { min: 0 }), F.num("defect", code ? "最小模組 mm" : "最小特徵 mm", { min: 0.0001, step: 0.01 }),
-        F.num("px", "特徵至少覆蓋 px", { min: 0.1, step: 0.5 }), F.num("tol", "公差帶 mm，0 表示不檢查", { min: 0, step: 0.01 })),
+      h("div", {}, h("b", {}, "01　檢測範圍"), F.num("width", "檢測寬度 mm", { min: 0.001, step: 1 }), F.num("height", linear ? "取像長度 mm" : "檢測高度 mm", { min: 0.001, step: 1 }),
+        F.num("position", "定位誤差 ±mm", { min: 0, step: 1 }), F.num("margin", "視野餘量 %", { min: 0, step: 1 }), F.num("defect", code ? "最小模組 mm" : "最小特徵 mm", { min: 0.0001, step: 0.01, fmt: "%.4f" }),
+        F.num("px", "特徵至少覆蓋 px", { min: 0.1, step: 0.5 }), F.num("tol", "公差帶 mm，0 表示不檢查", { min: 0, step: 0.01, fmt: "%.4f" })),
       h("div", {}, h("b", {}, "02　取像與節拍"), F.num("wd", "工作距離 WD mm", { min: 1, step: 5 }), F.num("depth", "高度變化全距 mm", { min: 0, step: 0.5 }),
         F.num("speed", "移動速度 mm/s", { min: 0, step: 10 }), F.num("expo", "預計曝光 µs", { min: 0.01, step: 10 }),
-        ...(linear ? [h("p.muted", {}, "依移速及物方取樣距離估算方形像素所需行頻。")] : [F.num("fps", "需求 fps", { min: 0.01 }), F.num("proc", "每張處理時間 ms", { min: 0, step: 0.5 })])),
+        ...(linear ? [h("p.muted", {}, "依移速及物方取樣距離估算方形像素所需行頻。")] : [F.num("fps", "需求 fps", { min: 0.01, step: 1 }), F.num("proc", "每張處理時間 ms", { min: 0, step: 0.5 })])),
       h("div", {}, h("b", {}, "03　工件與系統"), pickF("表面", "surface", ["反光金屬", "鏡面", "曲面", "霧面", "透明"]), pickF("色彩需求", "color", ["不限", "黑白", "彩色"]),
         pickF("PLC 通訊", "net", NETWORKS), kit ? pickF("指定 FH AI 功能", "ai", ["不指定", "精細比對", "傷痕抽出", "缺陷學習"]) : null,
         F.int("count", "視點台數", { min: 1, max: 64 }), F.toggle("global_only", "排除已知捲簾快門"))));
@@ -120,7 +120,7 @@ export function render(app, params, route) {
   // ── 架設與打光
   const kinds = [...new Set(Object.values(ITEMS).filter((v) => v.group === "光源").map((v) => v.kind))];
   const diagramForm = h("div.fcols.n3", {}, h("div", {}, pickF("打光方式", "light_type", ["自動", ...kinds]), pickF("光色", "light_color", ["自動", "白", "紅", "綠", "藍", "紅外"])),
-    h("div", {}, F.num("light_height", "光源距工件 mm", { min: 1 }), F.num("clearance", "安裝上限 mm，0 為不限", { min: 0 })),
+    h("div", {}, F.num("light_height", "光源距工件 mm", { min: 1, step: 1 }), F.num("clearance", "安裝上限 mm，0 為不限", { min: 0, step: 1 })),
     h("div", {}, pin("指定光源", "light", ["光源"]), pin("指定調光器", "driver", ["調光器"])));
   const diagram = () => {
     const out = [];
@@ -202,8 +202,8 @@ export function render(app, params, route) {
     const box = h("div.card.summary", {}, h("div.fcols.n4", {},
       h("div", {}, h("small.muted", {}, (q.camera ? "指定方案" : "優先檢視") + "　·　" + r.route), h("div.cat-name", {}, r.model),
         h("small.muted", {}, r.lens || (["內建", "自動對焦"].includes(cam.mount) ? "整合鏡頭" : "鏡頭待選"))),
-      h("div.kpi", {}, h("span", {}, "需求寬 mm"), h("b", {}, g(w))), h("div.kpi", {}, h("span", {}, code ? "模組 px" : "特徵 px"), h("b", {}, value("pixels"))),
-      h("div.kpi", {}, h("span", {}, linear ? "行頻 kHz" : "景深 mm"), h("b", {}, value(linear ? "line_rate" : "dof")))));
+      h("div.metric", {}, h("span", {}, "需求寬 mm"), h("b", {}, g(w))), h("div.metric", {}, h("span", {}, code ? "模組 px" : "特徵 px"), h("b", {}, value("pixels"))),
+      h("div.metric", {}, h("span", {}, linear ? "行頻 kHz" : "景深 mm"), h("b", {}, value(linear ? "line_rate" : "dof")))));
     if (r.bad.length) {
       box.append(note("未通過　·　" + r.bad.join("　／　"), "err"));
       if (!q.camera) {

@@ -29,7 +29,7 @@ export function render(app) {
       mIn.addEventListener("change", drawOv); drawOv();
       return h("div.stack", {},
         h("div.grid2", {},
-          card("① 瑕疵與資料", cols(F.int("n_cls", "瑕疵類別數", { min: 1, max: 50 }), F.num("rate_pct", "不良率（%）", { min: 0.0001, max: 100 })),
+          card("① 瑕疵與資料", cols(F.int("n_cls", "瑕疵類別數", { min: 1, max: 50 }), F.num("rate_pct", "不良率（%）", { fmt: "%.4f", min: 0.0001, max: 100 })),
             cols(F.int("daily", "日產量（pcs）", { min: 1 }), F.int("ng_have", "現有 NG 影像（張）", { min: 0 })), F.toggle("need_size", "需要量測瑕疵大小／面積")),
           card("② 影像", cols(F.int("img_w", "影像寬（px）", { min: 64 }), F.int("img_h", "影像高（px）", { min: 64 })),
             cols(F.num("defect_px", "最小瑕疵在原圖（px）", { min: 0.5 }), mIn),
@@ -38,7 +38,7 @@ export function render(app) {
           card("③ 產能與硬體", cols(F.num("ppm", "產能（pcs/min）", { min: 0.1 }), F.int("img_per_part", "每件影像數", { min: 1, max: 100 })),
             cols(F.select("hw", "推論硬體", Object.keys(AI_HARDWARE)), F.select("model", "模型規模", Object.keys(AI_MODELS))),
             F.num("infer_ms", "實測單張推論時間（ms，0 = 用算力估算）", { min: 0 })),
-          card("④ 驗收規格與人力", cols(F.num("escape_pct", "漏檢率上限（%）", { min: 0.001, max: 50 }), F.num("overkill_pct", "過殺率上限（%）", { min: 0.001, max: 50 })),
+          card("④ 驗收規格與人力", cols(F.num("escape_pct", "漏檢率上限（%）", { min: 0.001, max: 50, fmt: "%.3f" }), F.num("overkill_pct", "過殺率上限（%）", { fmt: "%.3f", min: 0.001, max: 50 })),
             cols(F.select("conf", "驗收信心水準（%）", [90.0, 95.0, 99.0], { fmt: (x) => x.toFixed(1) }), F.select("task_lab", "任務型式", Object.keys(TASK_OPTS))),
             cols(F.int("people", "標註人數", { min: 1, max: 50 }), F.num("hours_day", "每人每日標註時數", { min: 0.5, max: 12 })))));
     },

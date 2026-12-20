@@ -179,7 +179,7 @@ export function render(app, params, route) {
     q.addEventListener("change", () => { P.query = q.value; draw(); });
     const star = h("input", { type: "checkbox", checked: P.fav });
     star.addEventListener("change", () => { P.fav = star.checked; draw(); });
-    out.push(h("div.searchbar", {}, q, h("label.toggle", {}, star, "只看收藏"), btn("清除", () => choose("全部"))));
+    out.push(h("div.searchbar", {}, q, h("label.check", {}, star, "只看收藏"), btn("清除", () => choose("全部"))));
     let group = Object.entries(pool).filter(([, v]) => current === "全部" || section(v) === current);
     if (current !== "全部") {
       const facets = [...new Set(group.map(([, v]) => facet(v)).filter(Boolean))].sort((a, b) => cmpKey(facetKey(a), facetKey(b)));

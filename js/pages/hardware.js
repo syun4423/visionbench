@@ -6,7 +6,7 @@ import { NETWORKS, OUTPUTS, sourceNotes } from "../selection/bench.js";
 import { LICENSE, hardware, options } from "../selection/engine.js";
 import { bench, verdict } from "../ui/bench.js";
 
-const kpi = (k, v) => h("div.kpi", {}, h("span", {}, k), h("b", {}, String(v)));
+const kpi = (k, v) => h("div.metric", {}, h("span", {}, k), h("b", {}, String(v)));
 export function render(app) {
   bench(app, "hardware", "比對取像介面、PLC、I/O、控制器埠數與節拍。頻寬按原始像素估算，實機仍須確認線材、主機和通訊設定。", (b) => {
     const q = b.q, F = b.form;
@@ -28,7 +28,7 @@ export function render(app) {
       k.push("line_rate" in s ? kpi("需求行頻", `${pyFormat(s.line_rate, ".2f")} kHz`) : kpi("取像週期", `${pyFormat(1000 / q.fps, ".2f")} ms`));
       if ("mb" in s) k.push(kpi("每路 MB/s", pyFormat(s.mb, ".2f")), kpi("合計 MB/s", pyFormat(s.mb * q.count, ".2f")));
       else k.push(kpi(ctrl ? "控制器使用埠數" : "視點台數", ctrl ? `${r.cables} / ${ctrl.ports}` : q.count), kpi("型錄幀率 fps", cam.fps || "待實測"));
-      out.push(h("div.kpis", {}, k));
+      out.push(h("div.metrics", {}, k));
       if (!("mb" in s)) out.push(h("p.muted", {}, "已建檔通訊　" + (((ctrl || cam).net || []).join("、") || "待確認")));
       if (ctrl || "line_rate" in s) out.push(h("p.muted", {}, r.basis));
       r.warn = [...r.warn, ...sourceNotes(r)];

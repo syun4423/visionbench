@@ -274,7 +274,7 @@ export function render(app) {
     handoff.replaceChildren(h("h4", {}, "帶入實際型號選型"),
       H.select("task", "檢測目的", tasks),
       H.radio("dist", "採用工作距離", dists.map((v) => [`${g(v)} mm` + (v === inputs.wd ? "（原始）" : "（速算建議）"), v])),
-      inputs.exposure_ms ? null : H.num("actual", "試算曝光 ms（未知時需補填才可帶入）", { min: 0 }),
+      inputs.exposure_ms ? null : H.num("actual", "試算曝光 ms（未知時需補填才可帶入）", { min: 0, fmt: "%.5f" }),
       h("p.muted", {}, `曝光 ${g(target.expo)} µs · 平均 ${g(target.fps)} 張／秒 · 每張平均處理 ${g(target.proc)} ms · 全公差帶 ${g(target.tol)} mm。保留定位偏差與餘量，型號、光圈與打光另行確認。`),
       ready ? null : h("div.note", {}, "請確認曝光至少 0.01 µs、平均需求至少 0.01 fps，線掃需有移動速度。"),
       h("div.btnrow", {},
@@ -286,7 +286,7 @@ export function render(app) {
   const F = makeForm(S, update);
   const custom = h("div"), measureBox = h("div");
   const drawCustom = () => custom.replaceChildren(S.sensor === "自訂" ? h("div.fcols.n3", {}, F.int("ph", "水平像素", { min: 1, max: 20000 }), F.int("pv", "垂直像素", { min: 1, max: 20000 }), F.num("pitch", "像素 µm", { min: 0.5, max: 20 })) : "");
-  const drawMeasure = () => measureBox.replaceChildren(S.measure ? cols(F.num("tol", "公差 ± mm", { min: 0.0001, max: 100 }), F.num("sub", "次像素可信 px", { min: 0, max: 1, step: 0.05, help: "0 表示不使用次像素" })) : "");
+  const drawMeasure = () => measureBox.replaceChildren(S.measure ? cols(F.num("tol", "公差 ± mm", { min: 0.0001, max: 100, fmt: "%.4f" }), F.num("sub", "次像素可信 px", { min: 0, max: 1, step: 0.05, help: "0 表示不使用次像素" })) : "");
   const sensor = F.select("sensor", "相機感測器", ["自動（最小夠用）", ...SENSORS.map((s) => s[0]), "自訂"]);
   sensor.addEventListener("change", drawCustom);
   const measure = F.toggle("measure", "量測案 10:1");
@@ -297,7 +297,7 @@ export function render(app) {
     grp("1 · 工件與瑕疵"),
     cols(F.num("w", "工件寬 mm", { min: 0.1, max: 5000 }), F.num("h", "工件高 mm", { min: 0.1, max: 5000 })),
     cols(F.num("pos", "定位誤差 ± mm", { min: 0, max: 500 }), F.num("margin", "視野餘量 %", { min: 0, max: 100 })),
-    cols(F.num("defect", "最小瑕疵 mm", { min: 0.001, max: 100 }), F.num("dpx", "瑕疵佔幾像素", { min: 1, max: 10, step: 0.5, help: "對比高約 2、一般 3、對比低 4" })),
+    cols(F.num("defect", "最小瑕疵 mm", { min: 0.001, max: 100, fmt: "%.3f" }), F.num("dpx", "瑕疵佔幾像素", { min: 1, max: 10, step: 0.5, help: "對比高約 2、一般 3、對比低 4" })),
     grp("2 · 相機與鏡頭"), sensor, custom,
     cols(F.num("wd", "工作距離 WD mm", { min: 10, max: 5000 }), F.select("f", "市售焦距", ["自動（依完整式）", ...FOCALS], { fmt: (x) => (typeof x === "string" ? x : `${x} mm`) })),
     F.toggle("adjust", "選定焦距後移動 WD，讓視野足夠", { help: "市售焦距不連續，焦距取短一點後視野會變大。開啟時將最低 WD 向上取到 0.1 mm。" }),

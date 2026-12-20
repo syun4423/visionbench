@@ -6,28 +6,76 @@ import { h } from "../core/dom.js";
  * makeForm(state, onChange)
  * 每個欄位都回傳 <label class="field">；改值後呼叫 onChange(key, value)。
  */
+/** 說明圖示（同 Streamlit help= 的 ? 提示） */
+export const helpIcon = (text) => (text ? h("span.help", { title: text, "aria-label": text, tabindex: "0", role: "img" }, "?") : null);
+export const labelRow = (label, help) => h("span", {}, label, helpIcon(help));
+
+/** 依 printf 格式（%.2f、%d）顯示數值；Streamlit 預設浮點 %.2f、整數 %d */
+export function fmtValue(v, fmt) {
+  if (v == null || Number.isNaN(v)) return "";
+  const m = /%\.?(\d*)([fd])/.exec(fmt || "%.2f");
+  if (!m || m[2] === "d") return String(Math.round(v));
+  return Number(v).toFixed(m[1] === "" ? 6 : +m[1]);
+}
+const ICON_MINUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>';
+const ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+
+/**
+ * 數字欄位（同 st.number_input）：輸入框加 −／＋ 按鈕，依 fmt 顯示位數。
+ * get()／set(x) 存取值；o：min、max、step、fmt、int、disabled、help。
+ */
+export function numberBox(label, get, set, o = {}) {
+  const isInt = o.int || /%d/.test(o.fmt || "");
+  const fmt = o.fmt || (isInt ? "%d" : "%.2f");
+  const step = Number(o.step ?? (isInt ? 1 : 0.01));
+  const err = h("small.err", { hidden: true });
+  const input = h("input", { type: "text", inputmode: isInt ? "numeric" : "decimal", value: fmtValue(get(), fmt), disabled: o.disabled, "aria-label": label, autocomplete: "off" });
+  const minus = h("button", { type: "button", tabindex: "-1", "aria-label": "減少", disabled: o.disabled }), plus = h("button", { type: "button", tabindex: "-1", "aria-label": "增加", disabled: o.disabled });
+  minus.innerHTML = ICON_MINUS; plus.innerHTML = ICON_PLUS;
+  const syncButtons = () => { const v = get(); minus.disabled = o.disabled || (o.min != null && v - step < o.min - 1e-12); plus.disabled = o.disabled || (o.max != null && v + step > o.max + 1e-12); };
+  const check = (x, s) => {
+    if (s === "" || !Number.isFinite(x)) return "請輸入數值";
+    if (isInt && !Number.isInteger(x)) return "請輸入整數";
+    if (o.min != null && x < o.min) return `不可小於 ${fmtValue(o.min, fmt)}`;
+    if (o.max != null && x > o.max) return `不可大於 ${fmtValue(o.max, fmt)}`;
+    return "";
+  };
+  const commit = (x) => { set(x); syncButtons(); };
+  input.addEventListener("input", () => {
+    const s = input.value.trim().replace(/,/g, ""), x = Number(s), msg = check(x, s);
+    err.textContent = msg; err.hidden = !msg; input.setAttribute("aria-invalid", msg ? "true" : "false");
+    if (!msg) commit(x); else o.invalid?.(x);
+  });
+  input.addEventListener("blur", () => { err.hidden = true; input.setAttribute("aria-invalid", "false"); input.value = fmtValue(get(), fmt); });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
+  const bump = (dir) => {
+    let x = Number(get()) + dir * step;
+    const d = (String(step).split(".")[1] || "").length; x = Number(x.toFixed(Math.max(d, 6)));
+    if (o.min != null) x = Math.max(o.min, x); if (o.max != null) x = Math.min(o.max, x);
+    if (isInt) x = Math.round(x);
+    input.value = fmtValue(x, fmt); err.hidden = true; commit(x);
+  };
+  minus.addEventListener("click", () => bump(-1)); plus.addEventListener("click", () => bump(1));
+  syncButtons();
+  input.refresh = () => { if (document.activeElement !== input) input.value = fmtValue(get(), fmt); syncButtons(); };
+  const box = h("div.numbox", {}, input, minus, plus);
+  const el = h("label.field", {}, o.labelEl || labelRow(label, o.help), box, err);
+  el.input = input;
+  return el;
+}
+
+/**
+ * makeForm(state, onChange)
+ * 每個欄位都回傳 <label class="field">；改值後呼叫 onChange(key, value)。
+ */
 export function makeForm(state, onChange = () => {}) {
   const set = (k, v) => { state[k] = v; onChange(k, v); };
-  const wrap = (label, input, help, err) => h("label.field", {}, h("span", {}, label), input, err || null, help ? h("small", {}, help) : null);
+  const wrap = (label, input, help, err) => h("label.field", {}, labelRow(label, help), input, err || null);
 
   function num(key, label, o = {}) {
-    const isInt = o.int;
-    const err = h("small.err", { hidden: true });
-    const digits = o.digits ?? 6;
-    const shown = (v) => (v == null || Number.isNaN(v) ? "" : isInt ? String(v) : String(+Number(v).toFixed(digits)));
-    const input = h("input", { type: "number", inputmode: "decimal", value: shown(state[key]), step: o.step ?? (isInt ? 1 : "any"), min: o.min, max: o.max, disabled: o.disabled });
-    input.addEventListener("input", () => {
-      const s = input.value.trim(), x = Number(s);
-      let msg = "";
-      if (s === "" || !Number.isFinite(x)) msg = "請輸入數值";
-      else if (isInt && !Number.isInteger(x)) msg = "請輸入整數";
-      else if (o.min != null && x < o.min) msg = `不可小於 ${o.min}`;
-      else if (o.max != null && x > o.max) msg = `不可大於 ${o.max}`;
-      err.textContent = msg; err.hidden = !msg; input.setAttribute("aria-invalid", msg ? "true" : "false");
-      if (!msg) set(key, x);
-    });
-    input.refresh = () => { input.value = shown(state[key]); };
-    return wrap(label, input, o.help, err);
+    const el = numberBox(label, () => state[key], (x) => set(key, x), o);
+    el.input.refresh = el.input.refresh.bind(el.input);
+    return el;
   }
   const int = (key, label, o = {}) => num(key, label, { ...o, int: true });
 
@@ -42,7 +90,7 @@ export function makeForm(state, onChange = () => {}) {
   function toggle(key, label, o = {}) {
     const input = h("input", { type: "checkbox", checked: Boolean(state[key]), disabled: o.disabled });
     input.addEventListener("change", () => set(key, input.checked));
-    return h("label.toggle.field-toggle", { title: o.help || null }, input, label);
+    return h("label.toggle.field-toggle", {}, input, label, helpIcon(o.help));
   }
 
   function radio(key, label, options, o = {}) {
@@ -53,7 +101,7 @@ export function makeForm(state, onChange = () => {}) {
       input.addEventListener("change", () => input.checked && set(key, v));
       return h("label", {}, input, l);
     }));
-    return h("div.field", {}, h("span", {}, label), box, o.help ? h("small", {}, o.help) : null);
+    return h("div.field", {}, labelRow(label, o.help), box);
   }
 
   function text(key, label, o = {}) {

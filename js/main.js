@@ -18,14 +18,18 @@ export const PAGES = {
   optics: mod("./pages/optics.js"), hardware: mod("./pages/hardware.js"), barcode: mod("./pages/barcode.js"), lighting: mod("./pages/lighting.js"),
 };
 
-const nav = document.querySelector(".sidebar"), app = document.getElementById("app");
-const navLink = (key, cls = "") => (PAGES[key] || key === "home"
-  ? h("a" + cls, { href: key === "home" ? "#/" : hashOf(key), "data-key": key }, key === "home" ? "🏠 首頁" : TITLES[key])
-  : h("span.soon" + cls, { "data-key": key }, TITLES[key], h("small", {}, "移植中")));
+const nav = document.querySelector(".sidebar nav"), side = document.querySelector(".sidebar"), app = document.getElementById("app");
+// 側欄（同 navigation.py＋shell.css）：首頁列含佈景主題按鈕、案件選型、實務速算、四個可展開群組、規格對照表
+const ICON = { home: "House", wizard: "ClipboardList", quick: "ScanEye", specs: "TableProperties" };
+const GROUP_ICON = { 學習中心: "GraduationCap", 產品選型: "Boxes", 進階工程評估: "ScanLine", 專案管理: "FolderOpen" };
+const navLink = (key, cls = "") => h("a" + cls, { href: key === "home" ? "#/" : hashOf(key), "data-key": key, "data-icon": ICON[key] || null },
+  ICON[key] ? h("i.ico", { "aria-hidden": "true" }) : null, h("span", {}, key === "home" ? "首頁" : TITLES[key]));
 const groupOf = (key) => SIDEBAR.find(([, keys]) => keys.includes(key) || (["omron", "guide_pc", "guide_kit"].includes(key) && keys.includes("products")))?.[0];
-const groups = SIDEBAR.map(([title, keys]) => h("details.navgroup", { "data-group": title }, h("summary", {}, title), keys.map((k) => navLink(k))));
+const groups = SIDEBAR.map(([title, keys]) => h("details.navgroup", { "data-group": title, "data-icon": GROUP_ICON[title] },
+  h("summary", {}, h("i.ico", { "aria-hidden": "true" }), h("span", {}, title)), h("div.navsub", {}, keys.map((k) => navLink(k)))));
 const projectNote = h("p.navnote");
-nav.append(navLink("home", ".navtop"), navLink("wizard", ".navtop"), navLink("quick", ".navtop"), ...groups, navLink("specs", ".navtop"), projectNote);
+const picker = h("div.vb-picker");
+nav.append(h("div.navhome", {}, navLink("home", ".navtop"), picker), navLink("wizard", ".navtop.case"), navLink("quick", ".navtop.speed"), ...groups, navLink("specs", ".navtop.specs"), projectNote);
 
 const toggle = document.querySelector(".nav-toggle");
 toggle.addEventListener("click", () => { const open = document.body.classList.toggle("nav-open"); toggle.setAttribute("aria-expanded", String(open)); });
@@ -33,7 +37,6 @@ nav.addEventListener("click", (e) => { if (e.target.closest("a")) { document.bod
 
 // 佈景主題（同 picker.js：存在 localStorage，四種主題）
 const THEMES = { original: "原版深色", washi: "和紙蠟筆", notebook: "手繪文具", ukiyo: "浮世繪" };
-const picker = document.querySelector(".vb-picker");
 picker.innerHTML = `<button class="palette" type="button" aria-label="佈景主題" title="佈景主題" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M12 2C6 2 2 6.5 2 12s4.5 10 10 10c2 0 2.7-1.5 1.6-3.1C12 16.5 13.5 15 16 15h2c6 0 5.6-13-6-13Z"/><circle cx="6.5" cy="12" r="1.5"/><circle cx="9" cy="7.5" r="1.5"/><circle cx="14" cy="6.9" r="1.5"/><circle cx="17.8" cy="10" r="1.5"/></svg></button><dialog aria-labelledby="vb-theme-title"><header><strong id="vb-theme-title">佈景主題</strong><button class="close" type="button" aria-label="關閉">×</button></header><div class="choices">${Object.entries(THEMES).map(([k, v]) => `<button type="button" value="${k}">${v}</button>`).join("")}</div></dialog>`;
 {
   const tdlg = picker.querySelector("dialog"), buttons = [...tdlg.querySelectorAll("button[value]")], rootEl = document.documentElement;
@@ -67,8 +70,9 @@ async function route() {
   nav.querySelector(`a[data-key="${CSS.escape(path || "home")}"]`)?.setAttribute("aria-current", "page");
   document.title = (TITLES[path] || "首頁") + "｜VisionBench";
   const open = groupOf(path);
-  groups.forEach((d) => { if (d.dataset.group === open) d.open = true; });
+  groups.forEach((d) => { d.open = d.dataset.group === open; });
   const cur = S.get("mv_project");
+  projectNote.hidden = !cur;
   projectNote.textContent = cur ? "目前專案　" + cur.q.name + (JSON.stringify(cur) !== JSON.stringify(S.get("mv_saved")) ? "　·　未儲存" : "") : "";
   S.set("mv_route", path || "home");
   app.classList.remove("home");

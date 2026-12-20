@@ -9,6 +9,7 @@ import META from "../data/meta.js";
 import SYMBOLS from "../data/symbols.js";
 import GLOSSARY from "../data/glossary.js";
 import { figure, lineChart, outRows, pageHeader, section, worst } from "../ui/common.js";
+import { helpIcon, numberBox } from "../ui/form.js";
 
 const { domains: DOMAINS, domain_icon: DOMAIN_ICON, must: MUST, short: SHORT, cat_icon: CAT_ICON } = META;
 const TERMS = Object.fromEntries(GLOSSARY.terms.map((t) => [t.id, t]));
@@ -83,9 +84,7 @@ function initVals(f, prefill = {}) {
 }
 
 function field(f, v, vals, onChange) {
-  const label = h("span", {}, ...symbolLabel(v.label, inputSymbol(f.id, v.key)), v.unit && v.kind !== "select" ? `（${v.unit}）` : "");
-  const help = v.help ? h("small", {}, v.help) : null;
-  const err = h("small.err", { hidden: true });
+  const label = h("span", {}, ...symbolLabel(v.label, inputSymbol(f.id, v.key)), v.unit && v.kind !== "select" ? `（${v.unit}）` : "", helpIcon(v.help));
   let input;
   if (v.kind === "select") {
     input = h("select", {}, v.options.map(([l, val]) => h("option", { value: l, selected: val === vals[v.key] }, l)));
@@ -94,21 +93,11 @@ function field(f, v, vals, onChange) {
     input = h("textarea", {}, String(vals[v.key] ?? ""));
     input.addEventListener("input", () => onChange(v.key, input.value, true));
   } else {
-    const digits = +(v.fmt.match(/%\.(\d)f/)?.[1] ?? 3);
-    const shown = v.kind === "int" ? String(vals[v.key]) : String(+Number(vals[v.key]).toFixed(Math.max(digits, 6)));
-    input = h("input", { type: "number", inputmode: "decimal", value: shown, step: v.kind === "int" ? v.step || 1 : v.step || "any", min: v.min, max: v.max });
-    input.addEventListener("input", () => {
-      const s = input.value.trim(), x = Number(s);
-      let msg = "";
-      if (s === "" || !Number.isFinite(x)) msg = "請輸入數值";
-      else if (v.kind === "int" && !Number.isInteger(x)) msg = "請輸入整數";
-      else if (v.min != null && x < v.min) msg = `不可小於 ${v.min}`;
-      else if (v.max != null && x > v.max) msg = `不可大於 ${v.max}`;
-      err.textContent = msg; err.hidden = !msg; input.setAttribute("aria-invalid", msg ? "true" : "false");
-      onChange(v.key, x, !msg);
-    });
+    return numberBox(v.label, () => vals[v.key], (x) => onChange(v.key, x, true), {
+      int: v.kind === "int", fmt: v.kind === "int" ? "%d" : v.fmt, step: v.step || (v.kind === "int" ? 1 : 0.01), min: v.min ?? undefined, max: v.max ?? undefined,
+      labelEl: label, invalid: (x) => onChange(v.key, x, false) });
   }
-  return h("label.field", {}, label, input, err, help);
+  return h("label.field", {}, label, input);
 }
 
 // ---------------------------------------------------------------- 公式工具

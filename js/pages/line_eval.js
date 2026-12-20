@@ -44,7 +44,7 @@ export function render(app) {
         h("div.grid2", {},
           card("① 檢測需求", cols(F.num("width", "檢測寬度（mm）", { min: 1 }), F.num("margin", "寬度餘量（%）", { min: 0, max: 100,
             help: "材料蛇行、邊緣檢測。線掃只需預留寬度方向（長度方向連續取像），所以通常 3～5%，比面掃的定位餘量（約 15%）小。" })),
-          cols(F.num("defect", "最小瑕疵（mm）", { min: 0.001 }), F.num("ppd", "瑕疵涵蓋像素（px）", { min: 1, max: 50, step: 0.5 }))),
+          cols(F.num("defect", "最小瑕疵（mm）", { min: 0.001, fmt: "%.4f" }), F.num("ppd", "瑕疵涵蓋像素（px）", { min: 1, max: 50, step: 0.5 }))),
           card("② 速度", unit, speedBox)),
         h("div.grid2", {},
           card("③ 光學條件", cols(F.num("wd", "工作距離 WD（mm）", { min: 1 }), F.num("dof_req", "需求景深／材料跳動（mm）", { min: 0 })),

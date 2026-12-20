@@ -2,9 +2,14 @@
 html[data-vb-theme] {
   color-scheme:light;
   & body {color:var(--vb-ink);background:var(--vb-back);font-family:var(--vb-font)}
-  & .topbar {background:var(--vb-head,var(--vb-side));border-bottom:1px solid var(--vb-rule);color:var(--vb-side-text)}
-  & .brand {color:transparent;font-size:0;display:block;width:190px;height:34px;background:var(--vb-logo) left center/contain no-repeat}
-  & .brand span {display:none}
+  & .sidebar .logo {background:var(--vb-head);border-bottom:1px solid var(--vb-rule);margin-bottom:6px}
+  & .sidebar .logo img {content:var(--vb-logo)}
+  & .numbox {background:var(--vb-card);border-color:var(--vb-rule);border-image:var(--vb-edge);border-radius:var(--vb-radius)}
+  & .numbox input {border:0;border-image:none;background:transparent}
+  & .note {color:var(--vb-ink)}
+  & .sidebar .navsub a {color:var(--vb-side-text);opacity:.85}
+  & .sidebar .navsub {border-color:var(--vb-rule)}
+  & .sidebar .navhome {border-color:var(--vb-rule)}
   & .sidebar {background:var(--vb-fibres),var(--vb-side);color:var(--vb-side-text);border-right:2px solid var(--vb-rule)}
   & .sidebar :is(a,summary,h2,.navnote) {color:var(--vb-side-text)}
   & .sidebar :is(a:hover,summary:hover,a[aria-current=page]) {color:var(--vb-hot-text);background:var(--vb-hot);border-radius:var(--vb-radius);box-shadow:none}
@@ -14,7 +19,7 @@ html[data-vb-theme] {
   & main :is(.cat-name,.cat-eyebrow,a) {color:var(--vb-link)}
   & .tag {background:var(--vb-tint);color:var(--vb-link)}
   & :is(.hr,.rows .row,.cat-spec div,th,td) {border-color:var(--vb-rule)}
-  & main :is(.card,.kpi,.calc,details,.summary,.detail,.tablewrap) {
+  & main :is(.card,.kpi,.calc,details:not(.sym),.summary,.detail,.tablewrap) {
     background:var(--vb-fibres),var(--vb-card);border:1px solid var(--vb-rule);border-image:var(--vb-edge);
     border-radius:var(--vb-radius);box-shadow:var(--vb-shadow);color:var(--vb-ink)
   }
@@ -51,7 +56,7 @@ html[data-vb-theme=notebook] {
   & .title {text-decoration:underline #efbc5888 6px;text-underline-offset:3px}
 }
 html[data-vb-theme=ukiyo] {
-  & .topbar {border-bottom:3px double #cda260}
+  & .sidebar .logo {border-bottom:3px double #cda260}
   & .sidebar {border-right:4px double #cda260}
   & .sidebar:after {content:"";display:block;height:155px;margin:18px -10px -40px;background:var(--vb-wave) center 40%/100% 275px no-repeat}
   & .sidebar summary {border-bottom:1px solid #cda26080;border-radius:0}
@@ -62,3 +67,4 @@ html[data-vb-theme=ukiyo] {
 .vb-picker .choices button {color:inherit}
 /* 首頁：佔滿內容區 */
 main.home {max-width:1180px}
+html[data-vb-theme] .pagehead::after {display:none}

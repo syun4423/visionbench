@@ -51,12 +51,12 @@ export function render(app, params, route) {
   else if (q.task === LINE_TASK) out.push(note("適合連續長料。請填橫向寬度、每幅取像長度及實際移速。套裝路線未提供連續線掃。"));
   else out.push(h("p.muted", {}, "單件外觀先以面掃評估。若背景紋理與瑕疵相近，可另做 AI 可行性評估。"), h("p", {}, h("a", { href: "#/eval_ai" }, "另看 AI 視覺評估")));
   out.push(h("h4", {}, "① 確認工件與產線"), h("p.muted", {}, "欄位已填入試算值。請換成客戶資料，無法確認的項目先向客戶索取。"),
-    h("div.fcols.n3", {}, F.num("width", "工件寬度 mm", { min: 0.001 }), F.num("height", "工件高度或取像長度 mm", { min: 0.001 }), F.num("defect", "最小特徵 mm", { min: 0.0001 }),
-      F.num("wd", "工作距離 mm", { min: 1 }), F.num("speed", "移動速度 mm/s", { min: 0 }), q.task !== LINE_TASK ? F.num("fps", "每秒需要拍幾張（fps）", { min: 0.01 }) : null),
+    h("div.fcols.n3", {}, F.num("width", "工件寬度 mm", { min: 0.001, fmt: "%.4f" }), F.num("height", "工件高度或取像長度 mm", { min: 0.001, fmt: "%.4f" }), F.num("defect", "最小特徵 mm", { min: 0.0001, fmt: "%.4f" }),
+      F.num("wd", "工作距離 mm", { min: 1, fmt: "%.4f" }), F.num("speed", "移動速度 mm/s", { min: 0, fmt: "%.4f" }), q.task !== LINE_TASK ? F.num("fps", "每秒需要拍幾張（fps）", { min: 0.01, fmt: "%.4f" }) : null),
     h("details", { open: true }, h("summary", {}, "取樣、照明與節拍條件"), h("div.fcols.n3", {},
-      F.num("position", "定位誤差 ±mm", { min: 0 }), F.num("margin", "視野餘量 %", { min: 0 }), F.num("px", "特徵至少占幾個像素", { min: 0.1 }),
-      F.num("depth", "高低差全距 mm", { min: 0 }), F.num("expo", "預計曝光 µs", { min: 0.01 }), F.num("proc", "每張平均處理時間 ms", { min: 0 }),
-      F.num("tol", "全公差帶 mm，0 略過", { min: 0 }), F.select("surface", "表面", ["反光金屬", "鏡面", "曲面", "霧面", "透明"]), F.int("count", "同規格視點數", { min: 1, max: 64 }))));
+      F.num("position", "定位誤差 ±mm", { min: 0, fmt: "%.4f" }), F.num("margin", "視野餘量 %", { min: 0, fmt: "%.4f" }), F.num("px", "特徵至少占幾個像素", { min: 0.1, fmt: "%.4f" }),
+      F.num("depth", "高低差全距 mm", { min: 0, fmt: "%.4f" }), F.num("expo", "預計曝光 µs", { min: 0.01, fmt: "%.4f" }), F.num("proc", "每張平均處理時間 ms", { min: 0, fmt: "%.4f" }),
+      F.num("tol", "全公差帶 mm，0 略過", { min: 0, fmt: "%.4f" }), F.select("surface", "表面", ["反光金屬", "鏡面", "曲面", "霧面", "透明"]), F.int("count", "同規格視點數", { min: 1, max: 64 }))));
   const res = h("div");
   out.push(res);
   function results() {

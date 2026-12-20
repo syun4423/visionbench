@@ -12,7 +12,7 @@ export function render(app) {
     const q = b.q;
     const camBox = b.camera(), cam = b.cam;
     const form = h("div.fcols.n3", {},
-      h("div", {}, camBox, b.lens(), b.num("wd", "工作距離 WD mm", 1, 5), b.num("width", "檢測寬度 mm", 0.001, 1), b.num("height", "檢測高度／線掃長度 mm", 0.001, 1)),
+      h("div", {}, camBox, b.lens(), b.num("wd", "工作距離 WD mm", 1, 5), b.num("width", "檢測寬度 mm", 0.001, 1, "%.3f"), b.num("height", "檢測高度／線掃長度 mm", 0.001, 1, "%.3f")),
       h("div", {}, b.pick("task", "檢測任務", Object.keys(TASKS).filter((k) => (k === LINE_TASK) === (cam.group === "線掃相機"))), b.pick("surface", "表面", ["反光金屬", "鏡面", "曲面", "霧面", "透明"]),
         b.pick("light_type", "打光方式", ["自動", ...new Set(options(["光源"]).map((k) => ITEMS[k].kind))]), b.pick("light_color", "光色", ["自動", "白", "紅", "綠", "藍", "紅外"]), b.num("margin", "定位餘量 %")),
       h("div", {}, b.pick("light", "指定光源", ["", ...options(["光源"])]), b.pick("driver", "指定調光器", ["", ...options(["調光器"])]), b.num("light_height", "光源距工件 mm", 1),

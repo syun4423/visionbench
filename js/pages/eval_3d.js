@@ -25,7 +25,7 @@ export function render(app) {
       const drawZ = () => {
         if (S.mode === MODES[0]) {
           const cap = h("p.muted"), show = () => { cap.textContent = `→ 需求 Z 解析度 ${g(S.z_tol * 100)} µm`; };
-          const f = F.num("z_tol", "高度公差帶（mm）", { min: 0.001, help: "例如 ±0.05 mm → 0.1 mm" });
+          const f = F.num("z_tol", "高度公差帶（mm）", { min: 0.001, fmt: "%.3f", help: "例如 ±0.05 mm → 0.1 mm" });
           f.addEventListener("input", show); show();
           zBox.replaceChildren(f, cap);
         } else zBox.replaceChildren(F.num("zrq", "需求 Z 解析度（µm）", { min: 0.1 }));
@@ -38,7 +38,7 @@ export function render(app) {
         h("div.grid2", {},
           card("① 檢測目的與範圍", F.select("purpose", "檢測目的", PURPOSES_3D),
             cols(F.num("size_x", "檢測寬度 X（mm）", { min: 1, help: "垂直移動方向" }), F.num("size_y", "檢測長度 Y（mm）", { min: 1, help: "沿移動方向" })),
-            cols(F.num("z_range", "高度範圍（mm）", { min: 0.1, help: "工件高低差＋擺放誤差＋振動" }), F.num("xy_res", "需求 XY 點距（mm）", { min: 0, help: "最小特徵 ÷ 3 左右；0 = 不限制" }))),
+            cols(F.num("z_range", "高度範圍（mm）", { min: 0.1, help: "工件高低差＋擺放誤差＋振動" }), F.num("xy_res", "需求 XY 點距（mm）", { min: 0, fmt: "%.3f", help: "最小特徵 ÷ 3 左右；0 = 不限制" }))),
           card("② 精度需求", mode, zBox, F.select("surface", "表面材質", Object.keys(SURFACES)))),
         card("③ 動態與節拍", h("div.fcols.n3", {}, motion, motionBox, F.num("cycle_ms", "節拍時間（ms／件）", { min: 1 }))));
     },

@@ -16,7 +16,7 @@ export function render(app) {
     const q = b.q;
     const camBox = b.camera(), cam = b.cam;
     const form = h("div.fcols.n3", {},
-      h("div", {}, camBox, b.lens(), b.num("tol", "公差帶 mm，0 為不限", 0, 0.01), h("p.muted", {}, `${cam.mount} 接口　·　${cite(cam)}`),
+      h("div", {}, camBox, b.lens(), b.num("tol", "公差帶 mm，0 為不限", 0, 0.01, "%.4f"), h("p.muted", {}, `${cam.mount} 接口　·　${cite(cam)}`),
         cam.pitch ? h("p.muted", {}, `有效感測對角／線長 ${pyFormat((Math.hypot(cam.x, cam.y || 0) * cam.pitch) / 1000, ".3f")} mm`) : null),
       h("div", {}, b.region()), h("div", {}, b.acquisition()));
     const V = S.page("optics.lib", { brand: "全部", kind: "全部", only: true });

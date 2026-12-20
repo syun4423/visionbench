@@ -47,7 +47,7 @@ export function render(app, params) {
   out.push(h("div.pills", {}, CH.map((c, i) => h("button.pill-btn" + (c.key === P.ch ? ".on" : ""), { type: "button", onclick: () => goto(c.key) }, `${done.has(c.key) ? "✅" : c.icon} ${i}. ${c.title}`))));
   const extra = { system: ["principles", "動手試：電腦如何判斷 OK 或 NG？"], needs: ["portfolio", "先了解成像方式與公司代理產品"], report: ["wizard", "進入案件選型，試做金屬蓋板案例"] }[ch.key];
   if (extra) out.push(h("p", {}, h("a", { href: "#/" + extra[0] }, extra[1])));
-  out.push(h("div.crumb", {}, `第 ${idx} 章 / 共 ${CH.length - 1} 章`), h("h2", {}, `${ch.icon} ${ch.title}`), h("p.desc", {}, "❓ " + ch.question),
+  out.push(h("div.crumb", {}, `第 ${idx} 章 / 共 ${CH.length - 1} 章`), h("div.title", { style: "font-size:1.6rem" }, `${ch.icon} ${ch.title}`), h("p.desc", {}, "❓ " + ch.question),
     h("div.banner.point", {}, h("b", {}, "一句話重點"), h("span", {}, ch.point)));
 
   // 套進範例案件＋拖拖看

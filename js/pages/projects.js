@@ -103,11 +103,11 @@ export function render(app, params, route) {
   let sums = () => {};
   if (!isTests) {
     // ── 設備與成本
-    const metrics = h("div.kpis"), warns = h("div");
+    const metrics = h("div.metrics"), warns = h("div");
     sums = () => {
       const cost = total(c.bom, "單位成本"), price = total(c.bom, "單位報價");
       metrics.replaceChildren(...[["設備成本", money(cost)], ["報價合計", money(price)], ["毛利金額", money(price != null && cost != null ? Number(price) - Number(cost) : null)]]
-        .map(([k, v]) => h("div.kpi", {}, h("span", {}, k), h("b", {}, v))));
+        .map(([k, v]) => h("div.metric", {}, h("span", {}, k), h("b", {}, v))));
       const w = [];
       if (q.budget && price != null && Number(price) > q.budget) w.push(note("報價合計超出預算。", "warn"));
       const shortage = c.bom.filter((v) => v["庫存"] != null && v["庫存"] !== "" && (v["數量"] || 0) > v["庫存"]).map((v) => v["型號"]);

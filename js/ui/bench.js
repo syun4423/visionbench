@@ -21,9 +21,9 @@ export function verdict(result) {
   if (result.warn.length) out.push(note("待確認　·　" + result.warn.join(" ／ "), "warn"));
   return h("div", {}, out);
 }
-export const metrics = (result, keys) => h("div.kpis", {}, keys.map((k) => {
+export const metrics = (result, keys) => h("div.metrics", {}, keys.map((k) => {
   const v = result.stats[k];
-  return h("div.kpi", {}, h("span", {}, STATS[k]), h("b", {}, v != null ? pyFormat(v, ".4g") : "—"));
+  return h("div.metric", {}, h("span", {}, STATS[k]), h("b", {}, v != null ? pyFormat(v, ".4g") : "—"));
 }));
 
 /**
@@ -45,7 +45,7 @@ export function bench(app, route, description, build) {
     form: makeForm(q, (k) => { save(); if (b.structural.has(k)) full(); else update(); }),
     structural: new Set(["camera", "task", "family", "lens", "controller", "light", "driver", "bus", "light_type", "code", "mark", "io", "net", "ai", "bits", "surface", "light_color"]),
     pick(k, label, values, empty = "自動選擇") { const vals = [...values]; if (!vals.includes(q[k])) q[k] = vals[0]; return b.form.select(k, label, vals, { fmt: (v) => (v !== "" ? String(v) : empty) }); },
-    num(k, label, min = 0, step = 1) { if (!(q[k] >= min)) q[k] = Math.max(min, Number(q[k]) || 0); return b.form.num(k, label, { min, step }); },
+    num(k, label, min = 0, step = 1, fmt = "%.2f") { if (!(q[k] >= min)) q[k] = Math.max(min, Number(q[k]) || 0); return b.form.num(k, label, { min, step, fmt }); },
     camera() {
       const family = routeFamily(q);
       const seg = h("div.field", {}, h("span", { title: "工業相機（SENTECH＋PC）與套裝視覺（OMRON）分開列出，鏡頭與光源共用。" }, "選型路線"),
@@ -64,8 +64,8 @@ export function bench(app, route, description, build) {
     optical: () => assessOptics(q, ITEMS[q.camera], options(LENSES).map((k) => ITEMS[k])),
     result: () => checked(q, assess(q, ITEMS[q.camera], options(LENSES).map((k) => ITEMS[k]))),
     acquisition: () => [b.num("wd", "工作距離 WD mm", 1, 5), b.num("depth", "高度變化全距 mm", 0, 0.5), b.num("speed", "移動速度 mm/s", 0, 10), b.num("expo", "預計曝光 µs", 0.01, 10)],
-    region: (code = false) => [b.num("width", code ? "含靜區寬度 mm" : "檢測寬度 mm", 0.001, 1), b.num("height", code ? "含靜區高度 mm" : "檢測高度／線掃長度 mm", 0.001, 1),
-      b.num("margin", "定位餘量 %"), b.num("defect", code ? "最小模組 mm" : "最小特徵 mm", 0.0001, 0.01), b.num("px", code ? "每模組至少 px" : "特徵至少覆蓋 px", 0.1, 0.5)],
+    region: (code = false) => [b.num("width", code ? "含靜區寬度 mm" : "檢測寬度 mm", 0.001, 1, "%.3f"), b.num("height", code ? "含靜區高度 mm" : "檢測高度／線掃長度 mm", 0.001, 1, "%.3f"),
+      b.num("margin", "定位餘量 %"), b.num("defect", code ? "最小模組 mm" : "最小特徵 mm", 0.0001, 0.01, "%.4f"), b.num("px", code ? "每模組至少 px" : "特徵至少覆蓋 px", 0.1, 0.5)],
     actions(result, nextTool = null) {
       const c = snapshot(q, result), pq = pinned(c);
       const out = [];
