@@ -5,7 +5,7 @@ import { pyFormat } from "../core/py.js";
 import { ITEMS, cite } from "../selection/catalog.js";
 import { sourceNotes } from "../selection/bench.js";
 import { overhead } from "../selection/drawing.js";
-import { LENSES, lensChecks, mounts, options } from "../selection/engine.js";
+import { LENSES, lensChecks, magWarn, mounts, options } from "../selection/engine.js";
 import { bench, metrics, verdict } from "../ui/bench.js";
 import { figure } from "../ui/common.js";
 import { dataTable } from "../ui/form.js";
@@ -38,10 +38,10 @@ export function render(app) {
           for (const k of options(LENSES)) {
             const v = ITEMS[k];
             if (!["全部", v.doc].includes(V.brand) || !["全部", v.group].includes(V.kind)) continue;
-            const issues = lensChecks(cam, v, q.wd);
+            const issues = lensChecks(cam, v, q.wd), mw = magWarn(v, q.wd);
             if (V.only && issues.length) continue;
             rows.push({ 鏡頭: k, 品牌: v.doc, 類型: v.group, 接口: mounts(v).join("／"), "像圈 mm": v.circle ?? "", "焦距／倍率": v.focal ? `f ${g(v.focal)}` : v.mag ? `${g(v.mag)}×` : v.zoom ? "變焦" : "—",
-              "WD mm": v.fixedwd ? `${g(v.fixedwd)}（指定）` : v.minwd ? `≥ ${g(v.minwd)}` : "—", 初檢: issues.join(" ／ ") || "可進一步驗算視野" });
+              "WD mm": v.fixedwd ? `${g(v.fixedwd)}（指定）` : v.minwd && v.maxwd ? `${g(v.minwd)}–${g(v.maxwd)}` : v.minwd ? `≥ ${g(v.minwd)}` : v.maxwd ? `≤ ${g(v.maxwd)}` : v.wdrange ? `${g(Math.min(...v.wdrange))}–${g(Math.max(...v.wdrange))}（倍率對應）` : "—", 初檢: issues.join(" ／ ") || (mw ? "待確認：" + mw : "可進一步驗算視野") });
           }
           body.replaceChildren(h("div.filterbar", {}, segs("brand", ["全部", "Computar", "VST"]), segs("kind", ["全部", ...LENSES]), h("label.toggle", {}, only, "只看可直接進一步驗算")),
             h("p.muted", {}, `共 ${rows.length} 顆。遠心與固定倍率鏡頭需 WD 與指定值相同；VST 像圈依官網標示的最大感測器尺寸換算。`), dataTable(rows));

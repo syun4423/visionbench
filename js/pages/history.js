@@ -43,7 +43,7 @@ export function render(app, params, route) {
     const b1 = btn("開啟 BOM 與報告", () => { loadProject(load(V.key)); go("projects"); }, { primary: true, disabled: need });
     const b2 = btn("開啟測試紀錄", () => { loadProject(load(V.key)); go("records"); }, { disabled: need });
     cb.addEventListener("change", () => { b1.disabled = b2.disabled = !cb.checked; });
-    card.append(need ? h("label.toggle", {}, cb, "載入時置換目前未儲存的草稿") : null,
+    card.append(...(need ? [h("label.toggle", {}, cb, "載入時置換目前未儲存的草稿")] : []),
       h("div.btnrow", {}, b1, b2, btn("加入多方案比較", () => { const e = addComparison(c); if (e) alert(e); })));
     box.replaceChildren(h("label.field", {}, h("span", {}, "選擇版本"), sel), card);
   };

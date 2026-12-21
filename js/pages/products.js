@@ -274,7 +274,7 @@ export function render(app, params, route) {
       if (!available.includes(P.platform)) P.platform = available[0];
       const sel = available.length > 1 ? h("select", {}, available.map((p) => h("option", { selected: p === P.platform }, p))) : null;
       sel?.addEventListener("change", () => { P.platform = sel.value; });
-      card.append(sel ? h("label.field", {}, h("span", {}, "搭配平台"), sel) : null, btn("繼續搭配選型 →", () => startGuide(P.platform.split(" ")[0], { [model]: 1 })));
+      card.append(...(sel ? [h("label.field", {}, h("span", {}, "搭配平台"), sel)] : []), btn("繼續搭配選型 →", () => startGuide(P.platform.split(" ")[0], { [model]: 1 })));
     }
     const project = S.get("mv_project");
     if (!project) card.append(btn("直接建立單品 BOM", () => {

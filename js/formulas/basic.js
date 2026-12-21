@@ -1,5 +1,5 @@
 // 2D：1. 解析度與視野、2. 鏡頭選型（對應 Python mvtk/formulas/resolution.py、lens.py）
-import { OK, WARN, NG, ValueError, needPositive, out, fixed, wholePx } from "../core/py.js";
+import { OK, WARN, NG, ValueError, needPositive, out, fixed, wholePx, pyFormat } from "../core/py.js";
 import { circleFit, circleNote, EDGE, SHORT } from "../selection/circle.js";
 import C from "../data/constants.js";
 
@@ -106,8 +106,9 @@ export default {
       const fovAt = wd > std ? (sensor * (wd - std)) / std : NaN;
       const bySimple = std === sLo && sLo !== lo ? "（照簡化版會選這支）" : "";
       outs.push(out(`選用 ${std} mm：維持 FOV 需 WD`, wdNeed, "mm"));
+      // 原 WD 不大於焦距時無法成像（同「已知焦距求視野」會拒絕 WD ≤ f），不能說成視野變小
       outs.push(out(`選用 ${std} mm：在原 WD 下 FOV`, fovAt, "mm", fovAt >= fov ? OK : WARN,
-        (fovAt >= fov ? "≥ 需求 FOV 才拍得完整" : "FOV 變小，拍不完整") + bySimple));
+        (Number.isNaN(fovAt) ? `原 WD ${pyFormat(wd, "g")} mm 不大於焦距，無法成像；請改用上一列的 WD` : fovAt >= fov ? "≥ 需求 FOV 才拍得完整" : "FOV 變小，拍不完整") + bySimple));
     }
     if (sLo && sLo !== lo && sLo !== hi && wd > sLo) {
       const fovS = (sensor * (wd - sLo)) / sLo;

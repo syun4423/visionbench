@@ -41,7 +41,9 @@ export function render(app, params, route) {
     "鏡頭（Computar、VST）與光源（3AM）為兩條路線共用。台數代表同規格的獨立視點，多機拼接請先至面掃或線掃評估分區。"), body);
 
   let results, r;
+  q.wl ??= 550; q.coc ??= 2;   // 光學估算假設（舊草稿沒有這兩欄時補預設）
   const F = makeForm(q, (k) => {
+    if (k === "bus") delete q.iface_note;
     commit();
     if (["task", "camera", "controller"].includes(k)) { if (k === "camera" && q.camera === "") q.lens = q.lens; render(app, params, route); return; }
     refresh();
@@ -56,7 +58,7 @@ export function render(app, params, route) {
 
   // ── 需求與設備
   const setup = () => {
-    const out = [];
+    const out = q.iface_note ? [h("div.note.warn", {}, q.iface_note)] : [];
     if (code) out.push(h("div.card", {}, h("p", {}, h("b", {}, "條碼讀取評估"), "　尺寸需含靜區，最小特徵請填模組寬度。"),
       cols(pickF("碼種", "code", ["Data Matrix", "QR Code", "Code 128", "Code 39"]), pickF("標記方式", "mark", ["印刷", "DPM"])),
       h("p.muted", {}, kit ? "FQ2 p.19–25 支援 FQ-CR、S4 初選。F430 尚需開啟密碼。像素門檻是工程輸入，實際讀取率須測試。" : "PC 方案需另備解碼軟體與授權。像素門檻是工程輸入，實際讀取率須測試。"),
@@ -74,6 +76,7 @@ export function render(app, params, route) {
           F.int("parallel", "處理並行路數", { min: 1, max: 128, step: 1 }),
           ...(linear ? [] : [F.int("shots", "每件張數", { min: 1, step: 1 }), F.num("peak", "連拍峰值 fps（0 略過）", { min: 0, step: 1 }), F.toggle("pipeline", "取像與處理重疊")]),
           F.num("ratio", "量測能力比 n 比 1", { min: 1, step: 1 }), F.num("subpix", "次像素係數", { min: 0.01, max: 1, step: 0.05 }),
+          F.num("wl", "光源波長 nm（光圈與繞射估算）", { min: 200, max: 2000, step: 10, fmt: "%.0f" }), F.num("coc", "容許模糊圈 px（景深估算）", { min: 0.1, step: 0.5 }),
           h("p.muted", {}, "單視點估算。線掃以幀長與移速換算週期。面掃以曝光和已知 PC 傳輸時間估算，實際讀出及控制器延遲須試拍。"))),
       h("div", {}, h("b", {}, "03　工件與系統"), pickF("表面", "surface", ["反光金屬", "鏡面", "曲面", "霧面", "透明"]), pickF("色彩需求", "color", ["不限", "黑白", "彩色"]),
         pickF("PLC 通訊", "net", NETWORKS), kit ? pickF("指定 FH AI 功能", "ai", ["不指定", "精細比對", "傷痕抽出", "缺陷學習"]) : null,

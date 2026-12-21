@@ -129,3 +129,5 @@ html[data-vb-theme] main .rowbtn.on {background:var(--vb-brand);border-color:var
 html[data-vb-theme] main a.quicklink {color:var(--vb-link);font-weight:700;background:var(--vb-tint);border-radius:var(--vb-radius)}
 html[data-vb-theme] main .kpi .n.mythn {color:var(--vb-sub)}
 html[data-vb-theme] .sidebar .navtop.specs[aria-current=page] {color:var(--vb-side-text)}
+/* 淺色主題的說明小字已改用次要色，不再疊 60% 透明度（原本對比約 2.6:1，偏淡難讀） */
+html[data-vb-theme] main :is(.muted,small.muted,p.muted,figure.st-image figcaption) {opacity:1}

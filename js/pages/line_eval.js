@@ -36,7 +36,12 @@ export function render(app) {
       };
       const drawEnc = () => encBox.replaceChildren(S.use_enc ? h("div.fcols.n3", {}, F.int("ppr", "編碼器 PPR", { min: 1 }), F.select("mult", "倍頻", [1, 2, 4]), F.num("dia", "滾輪直徑（mm）", { min: 1 })) : "");
       const unit = F.radio("unit", "速度單位", ["m/min", "mm/s"]);
-      unit.addEventListener("change", drawSpeed);
+      // 只換顯示單位，不改實際速度：切換時把目前速度換算到新單位的欄位
+      unit.addEventListener("change", () => {
+        if (S.unit === "mm/s") S.sp_mms = Math.max(0.1, Number(((S.sp_mmin * 1000) / 60).toFixed(6)));
+        else S.sp_mmin = Math.max(0.01, Number(((S.sp_mms * 60) / 1000).toFixed(6)));
+        drawSpeed(); refresh();
+      });
       const enc = F.toggle("use_enc", "計算編碼器分頻");
       enc.addEventListener("change", drawEnc);
       drawSpeed(); drawEnc();

@@ -23,7 +23,7 @@ export function render(app, params = {}) {
   const setFocus = (id) => { S.focus = id; history.replaceState(null, "", hashOf("glossary", id ? { term: id } : {})); draw(); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   function card(t, showTag, isFocus = false) {
-    const formulaLinks = (t.f || []).slice(0, 3).map((fid) => h("a.btn.link", { href: hashOf("calculators", { f: fid }) }, "🧮 " + (SHORT[fid] || fid)));
+    const formulaLinks = (t.f || []).map((fid) => h("a.btn.link", { href: hashOf("calculators", { fid }) }, "🧮 " + (SHORT[fid] || fid)));
     return h(`div.card.term${isFocus ? ".focus" : ""}`, {},
       h("div.term-h", {}, t.zh), h("div.term-sub", {}, `🇬🇧 ${t.en}　　🇯🇵 ${t.ja}`),
       h("span.tag", {}, `${LEVEL_ICON[t.level]} ${t.level}`), showTag ? h("span.tag", {}, `${t.domain} › ${t.cat}`) : null,

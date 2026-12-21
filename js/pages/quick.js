@@ -267,31 +267,40 @@ export function render(app) {
     if (!tasks.includes(S.task) || S._autoTask !== autoTask) { S.task = autoTask; S._autoTask = autoTask; }
     const dists = [...new Set([inputs.wd, ch.wd])];
     if (!dists.includes(S.dist)) S.dist = dists[0];
-    const H = makeForm(S, () => drawHandoff(inputsOf(S), s));
-    const actual = inputs.exposure_ms || S.actual;
-    const target = fromQuick(inputs, S.dist, actual, S.task);
-    // 選型補充條件（不影響上方速算）
-    if (S.qkFrame === undefined || S._frameFor !== target.proc) { S.qkFrame = target.proc; S._frameFor = target.proc; }
-    S.qkWait ??= 0; S.qkPeak ??= 0;
-    target.wait_ms = S.qkWait;
-    if (S.task === LINE_TASK) target.proc = S.qkFrame; else target.peak = S.qkPeak;
+    // 數字欄只更新下方摘要與按鈕，不重建欄位（避免輸入時失去焦點）；其他選項改變才整段重建
+    const NUMS = new Set(["actual", "qkWait", "qkFrame", "qkPeak"]);
+    const dyn = h("div");
+    const H = makeForm(S, (k) => (NUMS.has(k) ? refresh() : drawHandoff(inputsOf(S), s)));
+    let frameField = null;
+    function refresh() {
+      const actual = inputs.exposure_ms || S.actual;
+      const target = fromQuick(inputs, S.dist, actual, S.task);
+      // 選型補充條件（不影響上方速算）
+      if (S.qkFrame === undefined || S._frameFor !== target.proc) { S.qkFrame = target.proc; S._frameFor = target.proc; frameField?.input.refresh(); }
+      S.qkWait ??= 0; S.qkPeak ??= 0;
+      target.wait_ms = S.qkWait;
+      if (S.task === LINE_TASK) target.proc = S.qkFrame; else target.peak = S.qkPeak;
+      const ready = actual >= 0.00001 && target.fps >= 0.01 && (S.task !== LINE_TASK || inputs.speed > 0);
+      dyn.replaceChildren(
+        h("p.muted", {}, S.task === LINE_TASK ? `曝光 ${g(target.expo)} µs · 每幀長 ${g(target.height)} mm · 每幀處理 ${g(target.proc)} ms`
+          : `曝光 ${g(target.expo)} µs · 平均 ${g(target.fps)} 張／秒 · 每張平均處理 ${g(target.proc)} ms · 全公差帶 ${g(target.tol)} mm。保留定位偏差與餘量，型號、光圈與打光另行確認。`),
+        ready ? null : h("div.note", {}, "請確認曝光至少 0.01 µs、平均需求至少 0.01 fps，線掃需有移動速度。"),
+        h("div.btnrow", {},
+          h("button.btn", { disabled: !ready, onclick: () => stage(target) }, "工業相機方案"),
+          h("button.btn", { disabled: !ready || S.task === LINE_TASK, onclick: () => stage(switchFamily(target, "套裝視覺")) }, "套裝視覺方案"),
+          h("button.btn", { disabled: !ready, onclick: () => { stage(target, false); SS.set("wizard_current", true); go("wizard"); } }, "案件選型與比較")));
+    }
+    refresh();
+    frameField = S.task === LINE_TASK ? H.num("qkFrame", "每幀處理 ms", { min: 0 }) : null;
     const extra = h("details", { open: S._extraOpen || null, ontoggle: (e) => { S._extraOpen = e.target.open; } }, h("summary", {}, "選型補充條件（不影響上方速算）"),
       H.num("qkWait", "通訊與機構等待 ms", { min: 0 }),
-      S.task === LINE_TASK ? H.num("qkFrame", "每幀處理 ms", { min: 0 }) : H.num("qkPeak", "連拍峰值 fps（0 略過）", { min: 0 }),
+      frameField || H.num("qkPeak", "連拍峰值 fps（0 略過）", { min: 0 }),
       h("p.muted", {}, `容許拖影 ${g(inputs.motion_px)} px。連拍峰值是需求，相機幀率由產品規格另行比對。`));
-    const ready = actual >= 0.00001 && target.fps >= 0.01 && (S.task !== LINE_TASK || inputs.speed > 0);
     handoff.replaceChildren(h("h4", {}, "帶入實際型號選型"),
       H.select("task", "檢測目的", tasks),
       H.radio("dist", "採用工作距離", dists.map((v) => [`${g(v)} mm` + (v === inputs.wd ? "（原始）" : "（速算建議）"), v])),
       inputs.exposure_ms ? null : H.num("actual", "試算曝光 ms（未知時需補填才可帶入）", { min: 0, fmt: "%.5f" }),
-      extra,
-      h("p.muted", {}, S.task === LINE_TASK ? `曝光 ${g(target.expo)} µs · 每幀長 ${g(target.height)} mm · 每幀處理 ${g(target.proc)} ms`
-        : `曝光 ${g(target.expo)} µs · 平均 ${g(target.fps)} 張／秒 · 每張平均處理 ${g(target.proc)} ms · 全公差帶 ${g(target.tol)} mm。保留定位偏差與餘量，型號、光圈與打光另行確認。`),
-      ready ? null : h("div.note", {}, "請確認曝光至少 0.01 µs、平均需求至少 0.01 fps，線掃需有移動速度。"),
-      h("div.btnrow", {},
-        h("button.btn", { disabled: !ready, onclick: () => stage(target) }, "工業相機方案"),
-        h("button.btn", { disabled: !ready || S.task === LINE_TASK, onclick: () => stage(switchFamily(target, "套裝視覺")) }, "套裝視覺方案"),
-        h("button.btn", { disabled: !ready, onclick: () => { stage(target, false); SS.set("wizard_current", true); go("wizard"); } }, "案件選型與比較")));
+      extra, dyn);
   }
 
   const F = makeForm(S, update);

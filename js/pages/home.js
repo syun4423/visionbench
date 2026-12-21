@@ -32,7 +32,7 @@ function destination(target) {
   if (!VALID().has(target)) return;
   const [kind, ...rest] = target.split(":"), key = rest.join(":");
   if (kind === "product" && key) openItem(key);
-  else if (kind === "formula" && key) location.hash = hashOf("calculators", { f: key });
+  else if (kind === "formula" && key) location.hash = hashOf("calculators", { fid: key });
   else if (kind === "term" && key) location.hash = hashOf("glossary", { term: key });
   else go(target);
 }

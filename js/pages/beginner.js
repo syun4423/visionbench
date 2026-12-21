@@ -84,7 +84,7 @@ export function render(app, params) {
     return h("div.card.flexrow", {}, h("div", {}, h("div.term-h", {}, t.zh), h("div.term-sub", {}, t.en), h("div", { style: "font-size:.92rem" }, t.d)), h("a.btn", { href: hashOf("glossary", { term: tid }) }, "名詞字典 ↗"));
   }));
   const tools = h("div");
-  if (ch.formulas.length) tools.append(section("🧮 動手試試（已帶入範例數字）"), ...ch.formulas.map(([fid, vals]) => h("a.btn.wide", { href: hashOf("calculators", { f: fid, ...vals }), title: FORMULAS[fid]?.title }, `${SHORT[fid] || FORMULAS[fid]?.title || fid}　↗`)));
+  if (ch.formulas.length) tools.append(section("🧮 動手試試（已帶入範例數字）"), ...ch.formulas.map(([fid, vals]) => h("a.btn.wide", { href: hashOf("calculators", { ...vals, fid }), title: FORMULAS[fid]?.title }, `${SHORT[fid] || FORMULAS[fid]?.title || fid}　↗`)));
   if (ch.key === "report") tools.append(h("a.btn.primary.wide", { href: "#/area_eval?case=beginner" }, "📷 帶入範例案件到 2D 面掃描評估　↗"));
   for (const [pg, label, icon] of ch.links) if (pg !== "area_eval") tools.append(h("a.pagelink", { href: "#/" + pg }, icon ? (icon.startsWith(":material/") ? msym(icon.slice(10, -1)) : icon) : null, label));
   if (ch.game) tools.append(h("p.muted", {}, `🎮 想動手玩？${ch.game}`));

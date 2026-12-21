@@ -34,7 +34,7 @@ export function reference(el, FIGS) {
       h("b", {}, "評估流程"),
       h("div.flowsteps", {}, FLOWS[dom].map(([t, d], i) => kpi(`STEP ${i + 1}`, t, d))),
       h("details", {}, h("summary", {}, "公式目錄 · 選擇計算工具"), h("div.grid4", {}, cats.map((c) => h("div.card", {}, h("b", {}, `${CAT_ICON[c]} ${catName(c)}`),
-        ...byCat(c).map((f) => h("a.btn.tertiary", { href: hashOf("calculators", { f: f.id }) }, SHORT[f.id] || f.title)))))),
+        ...byCat(c).map((f) => h("a.btn.tertiary", { href: hashOf("calculators", { fid: f.id }) }, SHORT[f.id] || f.title)))))),
       h("p.muted", {}, "判斷標示：🟢 可行　🟠 注意（邊界值或需與客戶確認）　🔴 不可行"));
   }
   draw();

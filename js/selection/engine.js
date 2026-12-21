@@ -59,7 +59,10 @@ export function field(cam, lens, wd) {
     const a = div(1 / m2 - 1 / m1, far - near), inv = 1 / m1 + a * (wd - near);
     if (inv <= 0) return [0, 0, null, "WD 超出可換算範圍"];
     mag = 1 / inv;
-    basis = `${lens.doc} 型錄兩端倍率 ${g(m1)}×@${g(near)} mm、${g(m2)}×@${g(far)} mm 內插，型錄倍率位數有限，需實測視野`;
+    const lo = Math.min(near, far), hi = Math.max(near, far);
+    basis = wd >= lo - 1e-9 && wd <= hi + 1e-9
+      ? `${lens.doc} 型錄兩端倍率 ${g(m1)}×@${g(near)} mm、${g(m2)}×@${g(far)} mm 內插，型錄倍率位數有限，需實測視野`
+      : `${lens.doc} 型錄倍率只對應 ${g(lo)}–${g(hi)} mm，WD ${g(wd)} mm 為外推估算，依據不足，須實測對焦與視野`;
   } else {
     const f = lens.focal;
     if (!f || wd <= f) return [0, 0, null, "缺少相容鏡頭或 WD 不足"];
@@ -80,11 +83,19 @@ export function field(cam, lens, wd) {
   return [cam.x * k, (cam.y || 0) * k, mag, basis];
 }
 
+/** 倍率對應距離以外的 WD：回傳待確認說明，否則 null */
+export function magWarn(lens, wd) {
+  if (!lens?.magrange || !lens.wdrange) return null;
+  const [a, b] = lens.wdrange, lo = Math.min(a, b), hi = Math.max(a, b);
+  return wd < lo - 1e-9 || wd > hi + 1e-9 ? `WD 超出型錄倍率對應距離 ${g(lo)}–${g(hi)} mm，倍率為外推，須實測對焦與視野` : null;
+}
+
 export function lensChecks(cam, lens, wd) {
   const bad = [];
   if (!mounts(lens).includes(cam.mount)) bad.push(`接口 ${cam.mount} 與 ${mounts(lens).join("／")} 不同，無法直裝`);
   if (wd < (lens.minwd || 0) && !extension(lens, wd)) bad.push(`WD 小於最近對焦 ${g(lens.minwd)} mm`);
   if (lens.maxwd && wd > lens.maxwd) bad.push(`WD 超過型錄對焦範圍 ${g(lens.maxwd)} mm`);
+  // 只有倍率對應距離、沒有完整對焦上下限的鏡頭：端點外不一定無法對焦，但倍率是外推，列為待確認（見 magWarn）
   if (lens.fixedwd && wd !== lens.fixedwd) bad.push(`${lens.group === "遠心鏡頭" ? "遠心鏡" : "此鏡頭"}指定 WD ${g(lens.fixedwd)} mm`);
   const d = diagonal(cam);
   if (d && lens.circle && circleFit(d, lens.circle) === SHORT) bad.push(circleNote(d, lens.circle));
@@ -125,6 +136,7 @@ function optical(q, cam, lens) {
     warn.push("按 p.32 模組光學圖確認對焦範圍");
   } else if (lens) {
     bad.push(...lensChecks(cam, lens, q.wd));
+    const mw = magWarn(lens, q.wd); if (mw) warn.push(mw);
     const d = diagonal(cam);
     if (d && lens.circle && circleFit(d, lens.circle) === EDGE) warn.push(circleNote(d, lens.circle));
     if (d && !lens.circle) warn.push(`${lens.doc} 未標示此型號像圈，需向原廠確認可涵蓋 ${fixed(d, 1)} mm`);
@@ -170,7 +182,7 @@ function optical(q, cam, lens) {
   }
   if (lens && lens.mp && !line && cam.x * cam.y > lens.mp * 1.05e6) warn.push("相機像素數高於鏡頭標稱級距，需查 MTF");
   if (m && lens && lens.fmin && cam.mount !== "自動對焦") {
-    const [f, dof, airy] = chooseF(m, cam.pitch, 2, 550, q.depth);
+    const [f, dof, airy] = chooseF(m, cam.pitch, q.coc ?? 2, q.wl ?? 550, q.depth);
     Object.assign(stats, { stop: f, dof, airy });
     if (!(lens.fmin <= f && f <= lens.fmax)) warn.push("建議光圈超出鏡頭範圍，需調整");
     if (dof < q.depth || airy > 3) bad.push("景深與繞射無法同時滿足估算門檻");
@@ -292,9 +304,22 @@ export function evaluate(q, models = null) {
   return sortBy(out, (r) => [q.camera ? r.model !== q.camera : false, r.bad.length > 0, r.bad.length, !r.stats.res, r.warn.length, r.fit, ITEMS[r.model].x, r.model]);
 }
 
-/** 把面掃（AreaInput）或線掃（LineInput）評估的條件換成方案評估的需求。 */
+/** 評估頁的相機介面 → 選型的取像介面；CoaXPress 等目前型錄沒有對應類別時回傳 null。 */
+export function busOf(iface) {
+  if (!iface) return "不限";
+  if (/^(GigE|2\.5GigE|5GigE|10GigE)/.test(iface)) return "GigE";
+  if (/^USB3/.test(iface)) return "USB3";
+  if (/^Camera Link/.test(iface)) return "Camera Link";
+  return null;
+}
+
+/** 把面掃（AreaInput）或線掃（LineInput）評估的條件換成方案評估的需求。
+ *  相機介面、光源波長、容許模糊圈一併帶入；介面無法對應時保持不限，並在 iface_note 說明。 */
 export function fromArea(base, linear = false) {
-  const q = { ...DEFAULT, wd: base.wd, margin: base.margin, defect: base.defect, px: base.ppd, depth: base.dof_req, speed: base.speed, bits: base.bits, proc: base.proc_ms };
+  const bus = busOf(base.interface);
+  const carry = { bus: bus || "不限", ...(base.wl ? { wl: base.wl } : {}), ...(base.k_coc ? { coc: base.k_coc } : {}),
+    ...(bus === null ? { iface_note: `評估頁選的「${base.interface}」在公司型錄沒有對應的取像介面，已改為不限，請另行確認。` } : {}) };
+  const q = { ...DEFAULT, ...carry, wd: base.wd, margin: base.margin, defect: base.defect, px: base.ppd, depth: base.dof_req, speed: base.speed, bits: base.bits, proc: base.proc_ms };
   if (linear) Object.assign(q, { width: base.width, height: base.frame_len, task: LINE_TASK });
   else Object.assign(q, { width: base.obj_l, height: base.obj_w, motion_px: base.blur, ratio: base.ratio, subpix: base.subpix, wait_ms: base.move_ms, pipeline: base.pipeline, tol: base.tol, global_only: base.global_only, task: base.tol > 0 ? "尺寸量測" : "表面刮傷",
     fps: base.ppm / 60, expo: !base.speed ? base.exposure_static : q.expo });

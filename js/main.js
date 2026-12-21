@@ -1,4 +1,4 @@
-// 入口：側欄與 hash 路由（#/calculators?f=dof）。側欄分組與順序同原版 navigation.py。
+// 入口：側欄與 hash 路由（#/calculators?fid=dof）。側欄分組與順序同原版 navigation.py。
 import { h, hashOf, parseHash } from "./core/dom.js";
 import { S } from "./core/session.js";
 import { PRODUCTS, SIDEBAR, TITLES } from "./core/nav.js";

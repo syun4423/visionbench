@@ -126,7 +126,7 @@ function formulaTool(f, prefill) {
       catch { chartBox.append(h("p.muted", {}, "圖表無法顯示")); }
     }
     // 網址帶上目前公式與輸入值，可直接分享或加書籤
-    const params = { f: f.id };
+    const params = { fid: f.id };
     for (const v of f.inputs) if (v.kind !== "text" && vals[v.key] !== defaults(f)[v.key])
       params[v.key] = v.kind === "select" ? v.options.find(([, x]) => x === vals[v.key])?.[0] : vals[v.key];
     history.replaceState(null, "", hashOf("calculators", params));
@@ -176,8 +176,11 @@ function kindNote(id) {
 // ---------------------------------------------------------------- 頁面
 export function render(app, params = {}) {
   let prefill = {};
-  if (params.f in FORMULAS) {
-    const { f: target, ...rest } = params;
+  // 公式代號用 fid（輸入欄位也可能叫 f，如焦距）；舊連結 ?f=公式代號 仍相容
+  const legacy = !("fid" in params) && params.f in FORMULAS;
+  if (params.fid in FORMULAS || legacy) {
+    const { fid, ...rest } = params, target = legacy ? params.f : fid;
+    if (legacy) delete rest.f;
     prefill = rest;
     const cat = FORMULAS[target].category, dom = domainOf(cat);
     Object.assign(S, { dom, q: "" });

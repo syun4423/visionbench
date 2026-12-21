@@ -41,19 +41,28 @@ export function numberBox(label, get, set, o = {}) {
     return "";
   };
   const commit = (x) => { set(x); syncButtons(); };
+  let bumping = false;
   input.addEventListener("input", () => {
+    if (bumping) return;
     const s = input.value.trim().replace(/,/g, ""), x = Number(s), msg = check(x, s);
     err.textContent = msg; err.hidden = !msg; input.setAttribute("aria-invalid", msg ? "true" : "false");
     if (!msg) commit(x); else o.invalid?.(x);
   });
-  input.addEventListener("blur", () => { err.hidden = true; input.setAttribute("aria-invalid", "false"); input.value = fmtValue(get(), fmt); });
+  // 失焦時還原為上次合法值；若剛才是無效輸入，要一併解除無效狀態並重新計算
+  input.addEventListener("blur", () => {
+    const wasInvalid = input.getAttribute("aria-invalid") === "true";
+    err.hidden = true; input.setAttribute("aria-invalid", "false"); input.value = fmtValue(get(), fmt);
+    if (wasInvalid) commit(get());
+  });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
   const bump = (dir) => {
     let x = Number(get()) + dir * step;
     const d = (String(step).split(".")[1] || "").length; x = Number(x.toFixed(Math.max(d, 6)));
     if (o.min != null) x = Math.max(o.min, x); if (o.max != null) x = Math.min(o.max, x);
     if (isInt) x = Math.round(x);
-    input.value = fmtValue(x, fmt); err.hidden = true; commit(x);
+    input.value = fmtValue(x, fmt); err.hidden = true; input.setAttribute("aria-invalid", "false"); commit(x);
+    // 讓外層聽 input 事件的換算文字（線速、像素尺寸等）一起更新
+    bumping = true; input.dispatchEvent(new Event("input", { bubbles: true })); bumping = false;
   };
   minus.addEventListener("click", () => bump(-1)); plus.addEventListener("click", () => bump(1));
   syncButtons();
