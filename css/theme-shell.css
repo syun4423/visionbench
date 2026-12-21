@@ -77,7 +77,8 @@ html[data-vb-theme] main :is(.note,select,textarea,.multiselect,.banner,.starter
   details:not(.sym),.summary,.detail,.tablewrap,.pagehead,.btn:not(.tertiary),.chip,.seg button,.pill-btn,.rowbtn,.search,.numbox) {
   border-image:var(--vb-edge) !important;
 }
-html[data-vb-theme] main :is(.multiselect select,.numbox input) {border-image:none !important}
+/* 外框已由 .numbox／.multiselect 畫出，內層欄位不可再畫（選擇器需比上一條更具體） */
+html[data-vb-theme] main :is(.multiselect,.numbox) :is(select,input):not([type=checkbox]):not([type=radio]):not([type=range]) {border-image:none !important;border:0}
 /* 原版提示框：卡片底色＋一般邊框，沒有左側色條 */
 html[data-vb-theme] main .note:is(.ok,.warn,.err,.info) {border:1px solid var(--vb-rule)}
 html[data-vb-theme] main .note {background:var(--vb-card);color:var(--vb-ink)}

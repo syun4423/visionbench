@@ -128,7 +128,8 @@ html[data-vb-theme] :is(.qk-grid,.qk-summary,.qk-inputs) {
 html[data-vb-theme] :is(.qk-card,.qk-summary,.qk-simple,.qk-full) {background-image:var(--vb-fibres)}
 html[data-vb-theme] :is(.qk-no,.qk-badge,.qk-verdict) {color:#fff}
 /* 淺底上未開啟的開關軌道幾乎看不見，補上框線色 */
-html[data-vb-theme] .qk-inputs label:has(input:not(:checked)) > div:first-of-type {background:var(--vb-rule)}
+/* 原版只命中開關（st.toggle）的軌道；本站數字欄也包在 label 裡，故限定 .toggle */
+html[data-vb-theme] .qk-inputs label.toggle:has(input:not(:checked)) > div:first-of-type {background:var(--vb-rule)}
 
 /* 和紙蠟筆：柔和水彩色塊、蠟筆筆觸的編號與底線 */
 html[data-vb-theme=washi] :is(.qk-grid,.qk-summary,.qk-inputs) {
