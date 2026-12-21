@@ -68,3 +68,39 @@ html[data-vb-theme=ukiyo] {
 /* 首頁：佔滿內容區 */
 main.home {max-width:1180px}
 html[data-vb-theme] .pagehead::after {display:none}
+
+/* ── 與原版 themes.css 逐項對照補齊（2026-12-21）──
+   其他樣式表的 border 簡寫會把 border-image 重設為 none，這裡統一提高優先度。
+   原版：提示框、下拉選單、文字輸入、多選、橫幅、Markdown 表格、新手公式區都套 --vb-edge。 */
+html[data-vb-theme] main :is(.note,select,textarea,.multiselect,.banner,.starter,.starter-btns button,
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),table.sym,.md table,.card,.kpi,.calc,
+  details:not(.sym),.summary,.detail,.tablewrap,.pagehead,.btn:not(.tertiary),.chip,.seg button,.pill-btn,.rowbtn,.search,.numbox) {
+  border-image:var(--vb-edge) !important;
+}
+html[data-vb-theme] main :is(.multiselect select,.numbox input) {border-image:none !important}
+/* 原版提示框：卡片底色＋一般邊框，沒有左側色條 */
+html[data-vb-theme] main .note:is(.ok,.warn,.err,.info) {border:1px solid var(--vb-rule)}
+html[data-vb-theme] main .note {background:var(--vb-card);color:var(--vb-ink)}
+/* 下拉、多選、文字輸入 */
+html[data-vb-theme] main :is(select,textarea,.multiselect,input:not([type=checkbox]):not([type=radio]):not([type=range])) {
+  color:var(--vb-ink);background-color:var(--vb-card);border-color:var(--vb-rule);border-radius:var(--vb-radius)
+}
+html[data-vb-theme] main .multiselect select {background-color:transparent}
+/* 新手必會公式（原版 .st-key-starter_formulas） */
+html[data-vb-theme] main .starter {background:var(--vb-fibres),var(--vb-card);border:1px solid var(--vb-rule);border-radius:var(--vb-radius);box-shadow:var(--vb-shadow)}
+html[data-vb-theme] main .starter-h, html[data-vb-theme] main .starter-h strong {color:var(--vb-ink)}
+html[data-vb-theme] main .starter-btns button {color:var(--vb-ink);background:var(--vb-card);border:1px solid var(--vb-rule);border-radius:var(--vb-radius)}
+html[data-vb-theme] main .starter-btns button:hover {background:var(--vb-tint)}
+/* Markdown／符號表：表格本身套邊框，th 用淡色底 */
+html[data-vb-theme] main :is(table.sym,.md table) {color:var(--vb-ink);background:var(--vb-card);border:1px solid var(--vb-rule)}
+html[data-vb-theme] main :is(table.sym,.md table) th {background:var(--vb-tint)}
+/* 原版手繪文具：側欄各群組是不同顏色的蠟筆索引標籤 */
+html[data-vb-theme=notebook] .sidebar :is(summary,.navtop.case,.navtop.speed) {
+  background:var(--vb-fibres),var(--tab,#f6e7bc);border:1px solid;border-image:var(--vb-edge);margin:4px 2px
+}
+html[data-vb-theme=notebook] .sidebar [data-group=學習中心] {--tab:#a8daca}
+html[data-vb-theme=notebook] .sidebar .navtop.case {--tab:#ffe0a1}
+html[data-vb-theme=notebook] .sidebar .navtop.speed {--tab:#c0dbf1}
+html[data-vb-theme=notebook] .sidebar [data-group=產品選型] {--tab:#f1c1af}
+html[data-vb-theme=notebook] .sidebar [data-group=進階工程評估] {--tab:#d4e5cc}
+html[data-vb-theme=notebook] .sidebar .logo {border-bottom:1px solid;border-image:var(--vb-edge)}
