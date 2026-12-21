@@ -12,7 +12,7 @@ import { changeProject, evaluation, openItem, pending, request, stage } from "..
 import { CAM_GROUPS, CODE_TASK, DEFAULT, evaluate } from "../selection/engine.js";
 import { shortages } from "../selection/projects.js";
 import { readerRequest } from "../selection/workspace.js";
-import { pageHeader } from "../ui/common.js";
+import { msym, pageHeader } from "../ui/common.js";
 import { dataTable, download, numberBox } from "../ui/form.js";
 
 const ICON = { [OK]: "✅ 相容", [ANY]: "➖ 依需求", [CHECK]: "⚠️ 需確認", [NO]: "⛔ 不適用" };
@@ -108,7 +108,7 @@ export function render(app, params, route) {
       out.push(h("h4", {}, `${i + 1}. ${step.title}` + (mode !== "單品採購" && !step.optional ? "　·　必選" : "　·　選配")), h("p.muted", {}, step.help));
       const parents = step.base ? Object.keys(picks[step.base] || {}) : [];
       if (parents.length) out.push(h("p.muted", {}, `依已選「${step.base}」：${parents.join("、")}`));
-      else if (step.base) out.push(note(`尚未選「${step.base}」，相容性只能先標「依需求」。`));
+      else if (step.base) out.push(h("div.note.info.iconnote", {}, msym("info"), `尚未選「${step.base}」，相容性只能先標「依需求」。`));
       const data = rows(step, picks);
       if (step.role === "camera" && state.trial) {
         // 依試算條件逐台評估並排序

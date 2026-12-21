@@ -226,10 +226,3 @@ html[data-vb-theme=ukiyo] .qk-pop-def {border-left:4px double #142f48;border-rad
 html[data-vb-theme=ukiyo] .qk-pop-def > span {background:#142f48;color:#fff6dc;border-radius:1px;font-family:"Songti TC",serif}
 html[data-vb-theme=ukiyo] .qk-pop-def b {color:#142f48;font-family:"Songti TC",serif}
 
-/* 說明問號與淺底上的判定文字 */
-html[data-vb-theme] main .qk-pick b.qk-ok {color:#175c3c}
-html[data-vb-theme] main .qk-pick b.qk-ng {color:#992817}
-html[data-vb-theme] main :is(.qk-badge.qk-warn,.qk-s-warn .qk-verdict) {color:#171207}
-html[data-vb-theme=washi] main :is(.qk-s-info,.qk-s-ok,.qk-s-warn) .qk-no {
-  color:#030b07
-}

@@ -1,6 +1,6 @@
 // 代理產品介紹（對應 Python views/portfolio.py）
 import { h } from "../core/dom.js";
-import { pageHeader } from "../ui/common.js";
+import { msym, pageHeader } from "../ui/common.js";
 
 const LINES = [
   ["SENTECH 工業相機", "需要 PC 自行開發、面掃或連續線掃。確認快門、介面、頻寬與擷取卡。", "cameras"],
@@ -15,6 +15,6 @@ const LINES = [
 export function render(app) {
   app.replaceChildren(...pageHeader("學習中心", "代理產品介紹", "先問客戶要看什麼、現場能否使用電腦、需要幾個視點，再選產品路線。"),
     h("div.note", {}, "單件外觀可先試面掃，連續捲料可評估線掃，量高度先看 3D。AI 是分析方法，可搭配不同影像來源。"),
-    ...LINES.map(([t, d, r]) => h("div.card.flexrow", { style: "margin:8px 0" }, h("div", {}, h("b", {}, t), "　", d), h("a.btn", { href: "#/" + r }, "產品選型 →"))),
-    h("p", {}, h("a", { href: "#/wizard" }, "以客戶需求比較方案")));
+    ...LINES.map(([t, d, r]) => h("div.card", { style: "margin:8px 0;display:grid;grid-template-columns:3fr 1fr;gap:1rem;align-items:center" }, h("div", {}, h("b", {}, t), "　", d), h("a.pagelink", { href: "#/" + r }, msym("arrow_forward"), "產品選型"))),
+    h("a.pagelink", { href: "#/wizard" }, "以客戶需求比較方案"));
 }

@@ -10,7 +10,7 @@ import { overhead, side } from "../selection/drawing.js";
 import { brandOf, startGuide } from "../selection/journey.js";
 import { STATS, snapshot } from "../selection/projects.js";
 import { changeProject, evaluation, openItem, request, stage, switchFamily } from "../selection/workspace.js";
-import { figure, pageHeader } from "../ui/common.js";
+import { figure, msym, pageHeader } from "../ui/common.js";
 import { cols, dataTable, makeForm, tabs } from "../ui/form.js";
 
 const g = (x) => pyFormat(x, "g");
@@ -52,7 +52,7 @@ export function render(app, params, route) {
 
   const head = h("div.cols-bottom", { style: "grid-template-columns:1.6fr 1fr .6fr 1.1fr" }, F.text("name", "案件名稱"), pickF("檢測目的", "task", Object.keys(TASKS).filter((t) => !(kit && t === LINE_TASK))),
     btn("還原範例", () => { stage(switchFamily(DEFAULT, family), false); render(app, params, route); }),
-    btn(`⇄ 同一需求改看${other}`, () => { if (q.task === LINE_TASK) alert("套裝視覺未提供連續線掃。已保留目前需求。"); else stage(switchFamily(q, other)); }, { title: "帶著相同的工件與節拍需求切換到另一條路線；兩邊結果不混排。" }));
+    btn([msym("swap_horiz"), `同一需求改看${other}`], () => { if (q.task === LINE_TASK) alert("套裝視覺未提供連續線掃。已保留目前需求。"); else stage(switchFamily(q, other)); }, { title: "帶著相同的工件與節拍需求切換到另一條路線；兩邊結果不混排。" }));
 
   // ── 需求與設備
   const setup = () => {

@@ -3,7 +3,7 @@ import { h } from "../core/dom.js";
 import { S } from "../core/session.js";
 import LESSONS from "../data/lessons.js";
 import * as lab from "../learn/vision_lab.js";
-import { pageHeader, section } from "../ui/common.js";
+import { msym, pageHeader, section } from "../ui/common.js";
 import { slider } from "../ui/form.js";
 
 /** 控制項預設值：選單取第一項、開關取本身、滑桿取第三個參數 */
@@ -44,7 +44,7 @@ export function render(app) {
   out.push(h("div.fcols.n2", {}, h("div", {}, h("button.btn", { type: "button", onclick: () => preset(lesson.challenge) }, "套用挑戰條件")),
     h("div", {}, h("button.btn", { type: "button", onclick: () => preset(defaults) }, "重設本章"))));
   out.push(h("p", {}, h("b", {}, "讀懂結果"), "　" + lesson.explain));
-  out.push(h("div.card", {}, h("p", {}, h("b", {}, "代理產品應用"), "　" + lesson.product), h("a.pagelink", { href: "#/" + lesson.route }, "→ 查看對應產品")));
+  out.push(h("div.card", {}, h("p", {}, h("b", {}, "代理產品應用"), "　" + lesson.product), h("a.pagelink", { href: "#/" + lesson.route }, msym("arrow_forward"), "查看對應產品")));
   out.push(h("a.pagelink", { href: "#/beginner" }, "回新手入門"), h("a.pagelink", { href: "#/portfolio" }, "認識代理產品"));
   app.replaceChildren(...out);
 }

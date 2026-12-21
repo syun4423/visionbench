@@ -9,6 +9,8 @@ export function pageHeader(crumb, title, desc = "") {
   return [h("div.pagehead", {}, h("div.crumb", {}, crumb), h("h1.title", {}, title), desc ? h("p.desc", {}, desc) : null)];
 }
 
+/** Material Symbols 圖示（同 Streamlit icon=":material/…:"，字型隨原版附帶） */
+export const msym = (name) => (name ? h("span.msym", { "aria-hidden": "true", translate: "no" }, name) : null);
 export const pill = (st) => (st ? h(`span.pill.${st}`, {}, STATUS_TEXT[st]) : null);
 export const section = (text, st = null) => h("div.section", {}, text, pill(st));
 export const worst = (outs) => outs.map((o) => o.status).filter(Boolean).sort((a, b) => RANK[b] - RANK[a])[0] || null;

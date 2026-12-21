@@ -1,7 +1,7 @@
 // 公司產品庫與型錄查閱（對應 Python views/products.py）。SENTECH／FH／FHV7／FQ2／讀碼器／鏡頭／光源共用這一頁。
 import { h } from "../core/dom.js";
 import { S, go } from "../core/session.js";
-import { GROUPS, SHELVES, TITLES } from "../core/nav.js";
+import { GROUPS, ROUTE_ICONS, SHELVES, TITLES } from "../core/nav.js";
 import IMAGES from "../data/images.js";
 import { DOCS, ITEMS, TABLES, VST, cite, link, sourceStatus, specs, trusted, web } from "../selection/catalog.js";
 import { CAM_GROUPS, LENSES, PIN, driverOptions, familyOf, lensChecks, lensFormat, options } from "../selection/engine.js";
@@ -11,7 +11,7 @@ import { guideDraft, startGuide } from "../selection/journey.js";
 import { compact, matches } from "../selection/product_search.js";
 import { favorite, favorites, row } from "../selection/projects.js";
 import { changeProject, request, startReader, startTool, useItem } from "../selection/workspace.js";
-import { pageHeader } from "../ui/common.js";
+import { msym, pageHeader } from "../ui/common.js";
 import { dataTable } from "../ui/form.js";
 
 const NOTES = {
@@ -33,7 +33,7 @@ function manual(doc, initial) {
     const ser = VST.series[String(initial)] || null;
     box.append(h("p.muted", {}, `${doc} 沒有 PDF 型錄，規格取自官網產品頁（${state}）。`));
     if (ser) box.append(h("p", {}, h("b", {}, ser.name), "　" + ser.note));
-    box.append(h("a.btn", { href: d.web.replace("{}", initial), target: "_blank", rel: "noopener" }, "開啟官網產品頁 ↗"));
+    box.append(h("a.btn", { href: d.web.replace("{}", initial), target: "_blank", rel: "noopener" }, msym("open_in_new"), "開啟官網產品頁"));
     return box;
   }
   box.append(h("p.muted", {}, `${d.file || doc}　·　${d.pages} 頁　·　${state}　·　SHA-256 ${String(d.sha).slice(0, 12)}`));
@@ -62,11 +62,18 @@ function zoomImage(src) {
   dlg.showModal();
 }
 
+// 原版 views/products.py 的分類按鈕圖示
+const SECTION_ICONS = { 主機: "memory", 相機: "photo_camera", 相機線: "cable", "I/O 線與端子": "settings_input_component", "AI USB 與授權": "usb", 螢幕與連接線: "desktop_windows",
+  網路與通訊: "lan", 安裝與配件: "build", 儲存裝置: "sd_card", 開發軟體: "terminal", 全部: "grid_view" };
+
 function overview(app, route) {
   app.replaceChildren(...pageHeader("產品選型", "產品選型總覽"),
-    ...(route === "products" ? SHELVES : ["套裝視覺選型"]).map((name) => h("section.shelf", {}, h("h3", {}, name), h("p.muted", {}, NOTES[name]),
-      h("div.families", {}, Object.entries(GROUPS[name][1]).map(([key, label]) => h("a.card.family", { href: "#/" + key }, h("b", {}, label),
-        key.startsWith("guide_") ? h("span.muted", {}, "逐步搭配") : h("span.count", {}, String(Object.keys(inventory(key)).length) + " 項")))))));
+    ...(route === "products" ? SHELVES : ["套裝視覺選型"]).flatMap((name) => {
+      const keys = Object.keys(GROUPS[name][1]);
+      return [h("p.shelfname", {}, h("b", {}, name)), h("p.muted", {}, NOTES[name]),
+        h("div.famrow", { style: `grid-template-columns:repeat(${keys.length},minmax(0,1fr))` }, keys.map((key) => h("button.btn", { type: "button", onclick: () => go(key) },
+          msym(ROUTE_ICONS[key]), h("span", {}, GROUPS[name][1][key], ...(key.startsWith("guide_") ? [] : ["　", h("strong", {}, String(Object.keys(inventory(key)).length))])))))];
+    }));
 }
 
 export function render(app, params, route) {
@@ -164,7 +171,9 @@ export function render(app, params, route) {
       for (const v of Object.values(pool)) counts[section(v)] = (counts[section(v)] || 0) + 1;
       const labels = ["全部", ...HEADINGS[route]];
       if (route === "readers") labels.push("F430 型錄"); else if (route in FAMILIES) labels.push("型錄目錄");
-      out.push(h("div.shelfbtns", {}, labels.map((k) => h("button.btn" + (k === current ? ".primary" : ""), { type: "button", onclick: () => choose(k) }, k, counts[k] ? h("b", {}, " " + counts[k]) : null))));
+      const cols = labels.length > 6 ? 4 : labels.length;
+      out.push(h("div.shelfbtns", { style: `grid-template-columns:repeat(${cols},minmax(0,1fr))` }, labels.map((k) => h("button.btn" + (k === current ? ".primary" : ""), { type: "button", onclick: () => choose(k) },
+        msym(k === "型錄目錄" ? "menu_book" : SECTION_ICONS[k]), h("span", {}, k, ...(counts[k] ? ["　", h("strong", {}, String(counts[k]))] : []))))));
       if (current === "型錄目錄") {
         const docs = FAMILIES[route], doc = docs.includes(P.libdoc) ? P.libdoc : docs[0], topics = DIRECTORY[doc];
         if (docs.length > 1) out.push(pills(docs, doc, (v) => { P.libdoc = v || doc; draw(); }));
@@ -254,7 +263,7 @@ export function render(app, params, route) {
     card.append(h("div.cat-spec", {}, Object.entries(specs(item)).flatMap(([k, v]) => [h("div", {}, k), h("div", {}, v)])));
     if (item.group === "原頁查型") card.append(h("p.muted", {}, "此型號可查原頁和加入 BOM，未參與自動選型。"));
     else if (["特殊鏡頭", "SWIR 鏡頭"].includes(item.group)) card.append(h("p.muted", {}, "倍率與 WD 連動、專用波段或特殊用途，未參與自動選型，請依原廠資料設定後以固定倍率試算。"));
-    if (web(doc)) card.append(h("a.btn.wide", { href: link(item), target: "_blank", rel: "noopener" }, "官網產品頁 ↗"));
+    if (web(doc)) card.append(h("a.btn.wide", { href: link(item), target: "_blank", rel: "noopener" }, msym("open_in_new"), "官網產品頁"));
     if (item.group in PIN) {
       const tool = { camera: doc !== "SENTECH" ? "hardware" : "optics", lens: "optics", light: "lighting", driver: "lighting", controller: "hardware" }[PIN[item.group]];
       card.append(h("div.fcols.n2", {}, btn(route === "readers" ? "帶入條碼評估" : "帶入方案評估", () => (route === "readers" ? startReader(model) : useItem(model)), { primary: true }),

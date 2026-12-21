@@ -1,4 +1,5 @@
 // 2D 面掃描評估（對應 Python views/area_eval.py）
+import { CASE_TITLE } from "../learn/beginner.js";
 import { h } from "../core/dom.js";
 import { S as SS } from "../core/session.js";
 import { fixed, fmtNum } from "../core/py.js";
@@ -27,7 +28,7 @@ export function render(app, params = {}) {
     S, crumb: "案件評估 › 面掃描", title: "📷 面掃描相機評估",
     desc: "在「需求輸入」填寫客戶條件，上方摘要即時更新；切換分頁查看詳細結果、候選相機與匯出報告。",
     tabNames: ["📝 需求輸入", "🖼️ 架設示意", "📊 詳細結果", "🎥 候選相機", "📄 匯出報告"],
-    banner: () => (SS.get("area_case") ? h("div.note.flex", {}, h("span", {}, "已帶入新手入門的範例案件，可直接修改任何欄位。"),
+    banner: () => (SS.get("area_case") ? h("div.note.flex", {}, h("span", {}, `已帶入新手入門的範例案件「${CASE_TITLE}」，可直接修改任何欄位。`),
       h("button.btn", { onclick: () => { SS.del("area_case"); SS.clearPage("area"); render(app); } }, "清除範例")) : ""),
     inputs: (F, S, refresh) => {
       const conv = h("p.muted");

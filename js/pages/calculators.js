@@ -8,7 +8,7 @@ import { formulaFigure } from "../figures/index.js";
 import META from "../data/meta.js";
 import SYMBOLS from "../data/symbols.js";
 import GLOSSARY from "../data/glossary.js";
-import { figure, lineChart, outRows, pageHeader, section, worst } from "../ui/common.js";
+import { figure, lineChart, msym, outRows, pageHeader, section, worst } from "../ui/common.js";
 import { helpIcon, numberBox } from "../ui/form.js";
 
 const { domains: DOMAINS, domain_icon: DOMAIN_ICON, must: MUST, short: SHORT, cat_icon: CAT_ICON } = META;
@@ -150,8 +150,7 @@ function formulaTool(f, prefill) {
     SYMBOLS[f.id] ? h("details.sym", {}, h("summary", {}, "查看符號與單位"), symT()) : null);
   const terms = h("div", { style: "display:flex;flex-direction:column;gap:12px" },
     f.terms.length ? f.terms.map((id) => TERMS[id]).filter(Boolean).map((t) => h("div.card", {},
-      h("div.term-h", {}, t.zh), h("div.term-sub", {}, `${t.en}　／　${t.ja}`), h("p", { style: "margin:4px 0" }, t.d), figure(t.fig, "sm"),
-      h("a.btn.link", { href: hashOf("glossary", { term: t.id }) }, "到名詞字典查看 →"))) : h("p", {}, "（無）"));
+      h("div.term-h", {}, t.zh), h("div.term-sub", {}, `${t.en}　／　${t.ja}`), h("p", { style: "margin:4px 0" }, t.d), figure(t.fig, "sm"))) : h("p", {}, "（無）"));
 
   const panes = [calc, teach, example, terms];
   const names = ["🧮 計算", "📖 公式教學", "💡 計算範例", "📚 相關名詞"];
@@ -192,7 +191,7 @@ export function render(app, params = {}) {
 
   app.replaceChildren(
     ...pageHeader("學習中心 › 公式計算器", "🧮 公式計算器", "① 選領域 → ② 選分類 → ③ 選公式，輸入數值即時計算；每個公式都附圖解、教學與範例。"),
-    h("a.quicklink", { href: "#/quick" }, "⚡ 想一次估完整個案件？改用「實務速算」：一個畫面算 10 步，焦距簡化版與完整版並列"),
+    h("a.quicklink", { href: "#/quick" }, msym("bolt"), "想一次估完整個案件？改用「實務速算」：一個畫面算 10 步，焦距簡化版與完整版並列"),
     h("div.starter", {}, h("div.starter-h", {}, h("strong", {}, `⭐ 新手必會 ${MUST.length} 個公式`), h("span", {}, "看完「新手入門」後，先練熟這幾個")),
       h("div.starter-btns", {}, MUST.map((id) => h("button", { type: "button", onclick: () => pick(id) }, SHORT[id] || id)))),
     h("div.label", {}, "🔎 搜尋公式（例如：景深、行頻、雙目、切圖）"), search, area);

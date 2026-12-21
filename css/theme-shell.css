@@ -105,3 +105,27 @@ html[data-vb-theme=notebook] .sidebar .navtop.speed {--tab:#c0dbf1}
 html[data-vb-theme=notebook] .sidebar [data-group=產品選型] {--tab:#f1c1af}
 html[data-vb-theme=notebook] .sidebar [data-group=進階工程評估] {--tab:#d4e5cc}
 html[data-vb-theme=notebook] .sidebar .logo {border-bottom:1px solid;border-image:var(--vb-edge)}
+
+/* ── 2026-12-21 全面比對（原版 themes.css 實測）：
+   內文沿用 Streamlit 的 Source Sans（標題另用佈景字型）；側欄連結不淡化；指標標題用次要色、欄位標題用本文色；
+   分段按鈕選取時填品牌色、保留相連圓角；分頁選取為連結色＋品牌色底線；次要按鈕停用時外觀不變（僅游標）。 */
+html[data-vb-theme] main {font-family:"Source Sans",sans-serif}
+html[data-vb-theme] .sidebar .navsub a {opacity:1}
+html[data-vb-theme] main .metric > span {color:var(--vb-sub)}
+html[data-vb-theme] main div.label.label.label {color:var(--vb-ink)}
+html[data-vb-theme] main .term-tip {color:var(--vb-sub)}
+html[data-vb-theme] main .seg button {border-radius:0}
+html[data-vb-theme] main .seg button:first-child {border-radius:8px 0 0 8px}
+html[data-vb-theme] main .seg button:last-child {border-radius:0 8px 8px 0}
+html[data-vb-theme] main .seg button:only-child {border-radius:8px}
+html[data-vb-theme] main .seg :is(button[aria-pressed=true],button.on) {background:var(--vb-brand);color:white;border-color:var(--vb-brand)}
+html[data-vb-theme] main .tabs button[aria-selected=true] {background:none;color:var(--vb-link);border-bottom-color:var(--vb-brand)}
+html[data-vb-theme] main .btn:not(.primary):disabled {opacity:1;cursor:not-allowed}
+html[data-vb-theme] main :is(.st-ticks,.st-thumbval) {color:var(--vb-ink)}
+html[data-vb-theme] main figure.st-image figcaption {color:var(--vb-sub)}
+html[data-vb-theme] main div.banner .muted.muted.muted {color:#a7bad5}
+html[data-vb-theme] main .banner.point b {color:#8fc2ff}
+html[data-vb-theme] main .rowbtn.on {background:var(--vb-brand);border-color:var(--vb-brand);color:#fff}
+html[data-vb-theme] main a.quicklink {color:var(--vb-link);font-weight:700;background:var(--vb-tint);border-radius:var(--vb-radius)}
+html[data-vb-theme] main .kpi .n.mythn {color:var(--vb-sub)}
+html[data-vb-theme] .sidebar .navtop.specs[aria-current=page] {color:var(--vb-side-text)}

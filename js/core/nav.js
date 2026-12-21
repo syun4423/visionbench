@@ -9,6 +9,8 @@ export const GROUPS = {
   "系統整合驗證": ["fact_check", { optics: "光學相容性驗證", lighting: "光源與架設模擬", hardware: "通訊與硬體相容性", compare: "多方案比較" }],
   "專案管理": ["folder_open", { history: "歷史案件", records: "測試紀錄", projects: "BOM 與評估報告" }],
 };
+// 原版 st.Page／按鈕使用的 Material Symbols 名稱（mvtk/navigation.py）
+export const ROUTE_ICONS = {"beginner": "rocket_launch", "glossary": "dictionary", "calculators": "calculate", "quick": "bolt", "selection_pc": "tune", "selection_kit": "deployed_code", "area_eval": "photo_camera", "line_eval": "view_week", "eval_3d": "view_in_ar", "eval_ai": "neurology", "barcode": "qr_code_scanner", "guide_pc": "route", "cameras": "photo_camera", "guide_kit": "route", "fh": "memory", "fhv7": "camera_alt", "fq2": "sensors", "readers": "barcode_reader", "lenses": "camera", "lights": "lightbulb", "optics": "center_focus_strong", "lighting": "wb_sunny", "hardware": "settings_ethernet", "compare": "compare_arrows", "history": "history", "records": "science", "projects": "receipt_long"};
 export const TITLES = Object.fromEntries(Object.values(GROUPS).flatMap(([, e]) => Object.entries(e)));
 Object.assign(TITLES, { wizard: "案件選型", principles: "影像辨識原理", portfolio: "代理產品介紹", omron: "OMRON 系列選擇", home: "首頁", products: "產品選型總覽", specs: "規格對照表" });
 export const SHELVES = ["工業相機選型", "套裝視覺選型", "共用鏡頭與光源"];

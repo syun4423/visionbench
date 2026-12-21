@@ -1,7 +1,8 @@
 // 影像辨識原理（對應 Python mvtk/vision_lab.py）。每個結果都從當次合成影像計算，不讀寫案件。
 // 影像以 320×200 的陣列表示；疊加的框線與文字在畫到 canvas 時才描繪。
-// 亂數用固定種子的 JS 亂數，雜訊與分類樣本的數字會和 Python 版略有不同，判定行為相同。
+// 亂數直接取 Python 版 numpy 的輸出；模糊與旋轉照 Pillow 的演算法，量測數字和 Python 版相同。
 import { pyFormat, pyRound } from "../core/py.js";
+import RNG from "../data/lab_rng.js";
 
 export const W = 320, H = 200, N = W * H;
 const GOLD = "#ffca46", RED = "#ee5448", GREEN = "#31cfa1";
@@ -49,30 +50,64 @@ export function toCanvas(im) {
   return c;
 }
 
-// ── 固定種子亂數
-function rng(seed) {
-  let s = seed >>> 0;
-  const next = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  return { random: next, integers: (lo, hi) => lo + Math.floor(next() * (hi - lo)),
-    normal: (mu, sd) => mu + sd * Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next()) };
+// ── 固定種子亂數：直接使用 Python 版 numpy default_rng 的輸出（tools/export_lab_rng.py），結果逐點相同
+let NORMAL19 = null;
+function normal19() {
+  if (!NORMAL19) {
+    const bin = atob(RNG.normal19), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    NORMAL19 = new Float64Array(bytes.buffer);
+  }
+  return NORMAL19;
 }
+const intStream = (seed) => { const seq = RNG.ints[seed]; let k = 0; return () => seq[k++]; };
 
 // ── 濾波
-function gaussian(a, sigma, w = W, h = H) {
-  if (!sigma) return Float64Array.from(a);
-  const r = Math.ceil(sigma * 3), k = [];
-  let sum = 0;
-  for (let i = -r; i <= r; i++) { const v = Math.exp(-(i * i) / (2 * sigma * sigma)); k.push(v); sum += v; }
-  for (let i = 0; i < k.length; i++) k[i] /= sum;
-  const tmp = new Float64Array(w * h), out = new Float64Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let s = 0; for (let i = -r; i <= r; i++) s += a[y * w + Math.min(w - 1, Math.max(0, x + i))] * k[i + r]; tmp[y * w + x] = s;
-  }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let s = 0; for (let i = -r; i <= r; i++) s += tmp[Math.min(h - 1, Math.max(0, y + i)) * w + x] * k[i + r]; out[y * w + x] = s;
-  }
-  return out.map((v) => Math.round(v));
+// Pillow ImageFilter.GaussianBlur：三次延伸盒狀模糊（BoxBlur.c），每次結果存回 8 位元
+function blurRadius(radius, passes) {
+  const F = Math.fround, sigma2 = F((radius * radius) / passes), L = F(Math.sqrt(12 * sigma2 + 1)), l = F(Math.floor((L - 1) / 2));
+  let a = F((2 * l + 1) * (l * (l + 1) - 3 * sigma2));
+  a = F(a / (6 * (sigma2 - (l + 1) * (l + 1))));
+  return F(l + a);
 }
+function boxLine(out, inp, lastx, radius, edgeA, edgeB, ww, fw) {
+  let acc = inp[0] * (radius + 1);
+  for (let x = 0; x < edgeA - 1; x++) acc += inp[x];
+  acc += inp[lastx] * (radius - edgeA + 1);
+  const save = (x, l, r) => { out[x] = Math.floor((acc * ww + (inp[l] + inp[r]) * fw + 8388608) / 16777216) & 255; };
+  if (edgeA <= edgeB) {
+    for (let x = 0; x < edgeA; x++) { acc += inp[x + radius] - inp[0]; save(x, 0, x + radius + 1); }
+    for (let x = edgeA; x < edgeB; x++) { acc += inp[x + radius] - inp[x - radius - 1]; save(x, x - radius - 1, x + radius + 1); }
+    for (let x = edgeB; x <= lastx; x++) { acc += inp[lastx] - inp[x - radius - 1]; save(x, x - radius - 1, lastx); }
+  } else {
+    for (let x = 0; x < edgeB; x++) { acc += inp[x + radius] - inp[0]; save(x, 0, x + radius + 1); }
+    for (let x = edgeB; x < edgeA; x++) { acc += inp[lastx] - inp[0]; save(x, 0, lastx); }
+    for (let x = edgeA; x <= lastx; x++) { acc += inp[lastx] - inp[x - radius - 1]; save(x, x - radius - 1, lastx); }
+  }
+}
+function boxRows(img, w, h, floatRadius, passes) {
+  const radius = Math.trunc(floatRadius), ww = Math.trunc(Math.fround(16777216 / Math.fround(floatRadius * 2 + 1)));
+  const fw = Math.floor((16777216 - (radius * 2 + 1) * ww) / 2), edgeA = Math.min(radius + 1, w), edgeB = Math.max(w - radius - 1, 0);
+  const line = new Uint8Array(w);
+  for (let p = 0; p < passes; p++) for (let y = 0; y < h; y++) {
+    const row = img.subarray(y * w, y * w + w);
+    boxLine(line, row, w - 1, radius, edgeA, edgeB, ww, fw);
+    row.set(line);
+  }
+}
+const transpose = (a, w, h) => { const o = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[x * h + y] = a[y * w + x]; return o; };
+function gaussian(a, sigma, w = W, h = H) {
+  const img = clip8(a);
+  if (!sigma) return img;
+  const r = blurRadius(sigma, 3);
+  if (r === 0) return img;
+  boxRows(img, w, h, r, 3);
+  const t = transpose(img, w, h);
+  boxRows(t, h, w, r, 3);
+  return transpose(t, h, w);
+}
+// Pillow UnsharpMask：差值 × percent / 100 以整數截去小數
+const unsharp = (img, blurred, percent) => Uint8Array.from(img, (v, i) => Math.min(255, Math.max(0, v + Math.trunc(((v - blurred[i]) * percent) / 100))));
 function median(a, size) {
   const r = (size - 1) >> 1, out = new Float64Array(N), win = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -85,17 +120,77 @@ function median(a, size) {
 }
 
 // ── 點陣繪圖（與 PIL 相同，不做反鋸齒）
+// Pillow Image.rotate（NEAREST）：角度先取 mod 360，矩陣 round 到 15 位，再以 16.16 定點逐點累加（Geometry.c affine_fixed）
 function rotate(a, angle, fill, dx = 0) {
-  const t = -(angle * Math.PI) / 180, c = pyRound(Math.cos(t), 15), s = pyRound(Math.sin(t), 15), cx = W / 2, cy = H / 2;
-  const m2 = c * (-cx - dx) + s * (-cy) + cx, m5 = -s * (-cx - dx) + c * (-cy) + cy, out = new Float64Array(N);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const sx = Math.floor(c * (x + 0.5) + s * (y + 0.5) + m2), sy = Math.floor(-s * (x + 0.5) + c * (y + 0.5) + m5);
-    out[y * W + x] = sx >= 0 && sx < W && sy >= 0 && sy < H ? a[sy * W + sx] : fill;
+  angle = ((angle % 360) + 360) % 360;
+  if (!dx && angle === 0) return Float64Array.from(a);
+  if (!dx && angle === 180) return Float64Array.from(a).reverse();
+  const r = -(angle * Math.PI) / 180, c = pyRound(Math.cos(r), 15), s = pyRound(Math.sin(r), 15), cx = W / 2, cy = H / 2;
+  const m = [c, s, 0, pyRound(-Math.sin(r), 15), c, 0];
+  m[2] = m[0] * (-cx - dx) + m[1] * (-cy) + cx;
+  m[5] = m[3] * (-cx - dx) + m[4] * (-cy) + cy;
+  const FIX = (v) => Math.floor(v * 65536 + 0.5);
+  const a0 = FIX(m[0]), a1 = FIX(m[1]), a3 = FIX(m[3]), a4 = FIX(m[4]);
+  let a2 = FIX(m[2] + m[0] * 0.5 + m[1] * 0.5), a5 = FIX(m[5] + m[3] * 0.5 + m[4] * 0.5);
+  const out = new Float64Array(N).fill(fill);
+  for (let y = 0; y < H; y++) {
+    let xx = a2, yy = a5;
+    for (let x = 0; x < W; x++) {
+      const xin = xx >> 16;
+      if (xin >= 0 && xin < W) { const yin = yy >> 16; if (yin >= 0 && yin < H) out[y * W + x] = a[yin * W + xin]; }
+      xx += a0; yy += a3;
+    }
+    a2 += a1; a5 += a4;
   }
   return out;
 }
 function fillWhere(a, test, v) { for (let i = 0; i < N; i++) if (test(XS[i], YS[i])) a[i] = v; }
-const inEllipse = (x0, y0, x1, y1) => { const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2; return (x, y) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1; };
+// Pillow ImageDraw.ellipse（Draw.c ellipseNew）：以半像素為單位的 Bresenham 四分之一橢圓，逐列填滿
+function* quarter(a, b) {
+  if (a < 0 || b < 0) return;
+  let cx = a, cy = b % 2;
+  const ex = a % 2, ey = b, a2 = a * a, b2 = b * b, a2b2 = a2 * b2, dl = (x, y) => Math.abs(a2 * y * y + b2 * x * x - a2b2);
+  for (;;) {
+    yield [cx, cy];
+    if (cx === ex && cy === ey) return;
+    let nx = cx, ny = cy + 2, nd = dl(nx, ny);
+    if (nx > 1) {
+      let d = dl(cx - 2, cy + 2);
+      if (nd > d) { nx = cx - 2; ny = cy + 2; nd = d; }
+      d = dl(cx - 2, cy);
+      if (nd > d) { nx = cx - 2; ny = cy; }
+    }
+    cx = nx; cy = ny;
+  }
+}
+function ellipseSpans(a, b) {
+  const out = [], leftmost = a % 2, o = quarter(a, b), i = quarter(a - 2 * (a + b - 1), b - 2 * (a + b - 1));
+  let first = o.next();
+  if (first.done || a + b < 1) return out;
+  let [pr, py] = first.value, pl = leftmost, fin = false;
+  while (!fin) {
+    const y = py, r = pr;
+    let l = pl, step;
+    while (!(step = o.next()).done && step.value[1] <= y);
+    if (step.done) fin = true; else [pr, py] = step.value;
+    let inner = null;
+    while (!(step = i.next()).done) { if (step.value[1] > y) { inner = step.value[0]; break; } l = step.value[0]; }
+    pl = inner === null ? leftmost : inner;
+    if ((l > 0 || l < r) && y > 0) out.push([l === 0 ? 2 : l, y, r]);
+    if (y > 0) out.push([-r, y, -l]);
+    if (l > 0 || l < r) out.push([l === 0 ? 2 : l, -y, r]);
+    out.push([-r, -y, -l]);
+  }
+  return out;
+}
+const inEllipse = (x0, y0, x1, y1) => {
+  const a = x1 - x0, b = y1 - y0, rows = new Map();
+  for (const [X0, Y, X1] of ellipseSpans(a, b)) {
+    const y = y0 + Math.trunc((Y + b) / 2), lo = x0 + Math.trunc((X0 + a) / 2), hi = x0 + Math.trunc((X1 + a) / 2);
+    rows.set(y, [...(rows.get(y) || []), [lo, hi]]);
+  }
+  return (x, y) => (rows.get(y) || []).some(([lo, hi]) => x >= lo && x <= hi);
+};
 const inRect = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 function inRounded(x0, y0, x1, y1, r) {
   return (x, y) => {
@@ -136,10 +231,10 @@ export function histogram(offset, contrast, clip) {
 }
 
 export function filtering(noise, radius, mode) {
-  const clean = panel(), R = rng(19), noisy = clip8(clean.map((v) => v + R.normal(0, noise)));
+  const clean = panel(), Z = normal19(), noisy = clip8(clean.map((v, i) => v + noise * Z[i]));
   const smooth = clip8(gaussian(noisy, radius));
   const out = mode === "高斯平滑" ? smooth : mode === "中值濾波" ? clip8(median(noisy, 2 * radius + 1))
-    : clip8(Array.from(noisy, (v, i) => v + ((v - smooth[i]) * 160) / 100));
+    : unsharp(noisy, smooth, 160);
   const error = (im) => { let s = 0; for (let i = 0; i < N; i++) s += Math.abs(im[i] - clean[i]); return s / N; };
   let sum = 0, sq = 0, n = 0;
   for (let y = 40; y < 65; y++) for (let x = 145; x < 170; x++) { const v = out[y * W + x]; sum += v; sq += v * v; n++; }
@@ -342,19 +437,10 @@ export function decode39(row) {
   return result.slice(1, -1);
 }
 
+// OCR 數字樣板：Python 版以 Pillow 內建字型 36 px 畫出（tools/export_lab_rng.py 匯出），字形與判讀分數完全相同
 let GLYPHS = null;
 function glyph(d) {
-  GLYPHS ||= {};
-  if (!GLYPHS[d]) {
-    const c = document.createElement("canvas"); c.width = 36; c.height = 48;
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 36, 48);
-    ctx.fillStyle = "#000"; ctx.font = '36px "Source Sans", sans-serif'; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(d, 18, 25);
-    const px = ctx.getImageData(0, 0, 36, 48).data, m = new Uint8Array(36 * 48);
-    for (let i = 0; i < m.length; i++) m[i] = px[i * 4] < 128 ? 1 : 0;
-    GLYPHS[d] = m;
-  }
+  GLYPHS ||= Object.fromEntries(Object.entries(RNG.glyphs).map(([k, rows]) => [k, Uint8Array.from(rows.join(""), (c) => +c)]));
   return GLYPHS[d];
 }
 
@@ -388,10 +474,10 @@ export function codes(lot, damage, target) {
 }
 
 function dataset(seed, pairs, both) {
-  const R = rng(seed), images = [], features = [], labels = [];
+  const next = intStream(seed), images = [], features = [], labels = [];
   for (let j = 0; j < pairs; j++) for (const defect of [false, true]) {
-    const ox = R.integers(-6, 7), oy = R.integers(-6, 7), mask = new Uint8Array(64 * 64);
-    const length = defect ? R.integers(11, 23) : 0, thick = defect ? R.integers(1, 4) : 0, rad = defect ? 0 : R.integers(6, 11);
+    const ox = next(), oy = next(), mask = new Uint8Array(64 * 64);
+    const length = defect ? next() : 0, thick = defect ? next() : 0, rad = defect ? 0 : next();
     let x0 = 64, x1 = 0, y0 = 64, y1 = 0, n = 0;
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
       let u = x - 32 - ox, v = y - 32 - oy;

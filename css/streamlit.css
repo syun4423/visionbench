@@ -1,6 +1,8 @@
 /* 與原版（Streamlit＋shell.css）對齊的外框與元件樣式。數值取自原版實際量測：
    字型 Source Sans 16px、側欄 clamp(205px,18vw,246px)、內容區上 2.2rem／左右 5rem、輸入框高 40px、圓角 8px。 */
 @font-face {font-family:"Source Sans";src:url("../assets/fonts/SourceSansVF-Upright.woff2") format("woff2");font-weight:200 900;font-style:normal;font-display:swap}
+/* Material Symbols Rounded（Google，Apache-2.0）：與 Streamlit 內附字型相同，按鈕與連結圖示 */
+@font-face {font-family:"Material Symbols Rounded";src:url("../assets/fonts/MaterialSymbols-Rounded.woff2") format("woff2");font-weight:100 700;font-style:normal;font-display:block}
 @font-face {font-family:"Source Sans";src:url("../assets/fonts/SourceSansVF-Italic.woff2") format("woff2");font-weight:200 900;font-style:italic;font-display:swap}
 :root {
   --vb-font:"Source Sans",sans-serif;
@@ -346,3 +348,29 @@ main details[open]:not(.sym):not(.navgroup) {padding-bottom:16px}
 @media (max-width:900px){.gap-l{gap:1rem!important}}
 .starter-btns button {font-size:14px}
 .starter-h strong {font-weight:700}
+
+/* ── 原版 icon=":material/…:"（16px，與文字間距 8px） */
+.msym {font-family:"Material Symbols Rounded";font-weight:400;font-style:normal;font-size:16px;line-height:16px;width:16px;display:inline-block;overflow:hidden;white-space:nowrap;
+  letter-spacing:normal;text-transform:none;word-wrap:normal;direction:ltr;font-feature-settings:"liga";-webkit-font-smoothing:antialiased;vertical-align:-3px;flex-shrink:0}
+/* 產品選型總覽：粗體名稱＋說明＋一列等寬按鈕（views/products.py） */
+.shelfname {margin:0 0 1rem;font-size:16px}
+.shelfname b {font-weight:600}
+.famrow {display:grid;gap:1rem;margin:0 0 1rem}
+.famrow .btn, .shelfbtns .btn {min-height:44px;padding:7.2px 11.2px;justify-content:center;text-align:center;font-weight:600;font-size:14px}
+.famrow .btn strong, .shelfbtns .btn strong {font:600 12.48px Menlo,monospace;opacity:.76}
+.shelfbtns {gap:.36rem 1rem}
+.famrow .btn > span, .shelfbtns .btn > span {min-width:0;overflow-wrap:anywhere}
+.famrow .btn, .shelfbtns .btn {min-width:0}
+a.pagelink {display:flex;align-items:center;gap:8px}
+.btn.wide {width:100%}
+.note.iconnote {display:flex;gap:8px;align-items:flex-start}
+.note.iconnote .msym {margin-top:3px}
+/* ── 2026-12-21 全面比對：與原版實測值對齊（所有主題） */
+table.sym {font-size:16px}
+details.sym > summary {color:var(--vb-ink);font-size:14px}
+figure.st-image figcaption {color:var(--vb-ink);opacity:.6}
+.st-ticks {color:rgb(229 239 255 / .7)}
+.quicklink {font-size:14px}
+.banner.point > span {font-size:1.02rem}
+.kpi .n.mythn {color:#c8d8ed}
+html:not([data-vb-theme]) .btn:not(.primary):disabled, html[data-vb-theme=original] .btn:not(.primary):disabled {opacity:1;color:rgb(229 239 255 / .4)}

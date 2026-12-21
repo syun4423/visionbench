@@ -11,7 +11,7 @@ import { evaluateArea, resultStatus } from "../eval/evaluate.js";
 import { FORMULAS, run } from "../formulas/index.js";
 import { formulaFigure } from "../figures/index.js";
 import { stage } from "../selection/workspace.js";
-import { figure, pageHeader, pill, section } from "../ui/common.js";
+import { figure, msym, pageHeader, pill, section } from "../ui/common.js";
 import { findOut, findSec, kpi, outText, statusBanner } from "../ui/evalkit.js";
 import { dataTable, slider as stSlider } from "../ui/form.js";
 import { lessonLab } from "./beginner_labs.js";
@@ -81,17 +81,19 @@ export function render(app, params) {
   // 名詞、動手試、延伸連結
   const terms = h("div", {}, section("📚 本章關鍵名詞"), ...ch.terms.filter((t) => TERMS[t]).map((tid) => {
     const t = TERMS[tid];
-    return h("div.card.flexrow", {}, h("div", {}, h("div.term-h", {}, t.zh), h("div.term-sub", {}, t.en), h("div", {}, t.d)), h("a.btn", { href: hashOf("glossary", { term: tid }) }, "名詞字典 ↗"));
+    return h("div.card.flexrow", {}, h("div", {}, h("div.term-h", {}, t.zh), h("div.term-sub", {}, t.en), h("div", { style: "font-size:.92rem" }, t.d)), h("a.btn", { href: hashOf("glossary", { term: tid }) }, "名詞字典 ↗"));
   }));
   const tools = h("div");
   if (ch.formulas.length) tools.append(section("🧮 動手試試（已帶入範例數字）"), ...ch.formulas.map(([fid, vals]) => h("a.btn.wide", { href: hashOf("calculators", { f: fid, ...vals }), title: FORMULAS[fid]?.title }, `${SHORT[fid] || FORMULAS[fid]?.title || fid}　↗`)));
   if (ch.key === "report") tools.append(h("a.btn.primary.wide", { href: "#/area_eval?case=beginner" }, "📷 帶入範例案件到 2D 面掃描評估　↗"));
-  for (const [pg, label, icon] of ch.links) if (pg !== "area_eval") tools.append(h("p", {}, h("a", { href: "#/" + pg }, (icon && !icon.startsWith(":") ? icon + " " : "") + label)));
+  for (const [pg, label, icon] of ch.links) if (pg !== "area_eval") tools.append(h("a.pagelink", { href: "#/" + pg }, icon ? (icon.startsWith(":material/") ? msym(icon.slice(10, -1)) : icon) : null, label));
   if (ch.game) tools.append(h("p.muted", {}, `🎮 想動手玩？${ch.game}`));
   out.push(h("div.grid2.gap-l", {}, terms, tools));
 
   // 常見誤解
-  out.push(section("🙅 常見誤解"), h("div.grid2.gap-m", {}, ch.myths.map(([myth, truth]) => kpi("❌ 誤解", myth, "✅ " + truth, "ng"))));
+  out.push(section("🙅 常見誤解"), h("div.gap-m", { style: `display:grid;grid-template-columns:repeat(${ch.myths.length},minmax(0,1fr))` }, ch.myths.map(([myth, truth]) =>
+    h("div.kpi", { style: "--c:#dc2626" }, h("div.l", {}, "❌ 誤解"), h("div.v", { style: "font-size:.98rem" }, myth),
+      h("div.n.mythn", { style: "font-size:.86rem;margin-top:6px" }, "✅ " + truth)))));
 
   // 小測驗
   out.push(section("✍️ 小測驗", done.has(ch.key) ? "ok" : null));
@@ -123,8 +125,8 @@ export function render(app, params) {
   if (done.size === CH.length) {
     out.push(h("div.card", {}, section("🎓 恭喜完成新手入門", "ok"), h("div.grid2", {},
       h("div", {}, h("b", {}, "你現在會的事"), h("ul", {}, LEARN.graduate.map((x) => h("li", {}, x)))),
-      h("div", {}, h("b", {}, "下一步"), ...[["area_eval", "📷 用自己的案子跑一次 2D 面掃描評估"], ["selection_pc", "用公司型錄跑一次工業相機方案評估"], ["calculators", "🧮 把「新手必會 10 個公式」練熟"], ["glossary", "📚 名詞字典切到「進階」程度繼續讀"]]
-        .map(([k, l]) => h("p", {}, h("a", { href: "#/" + k }, l))))),
+      h("div", {}, h("b", {}, "下一步"), ...[["area_eval", "📷", "用自己的案子跑一次 2D 面掃描評估"], ["selection_pc", msym("tune"), "用公司型錄跑一次工業相機方案評估"], ["calculators", "🧮", "把「新手必會 10 個公式」練熟"], ["glossary", "📚", "名詞字典切到「進階」程度繼續讀"]]
+        .map(([k, ic, l]) => h("a.pagelink", { href: "#/" + k }, ic, l)))),
       btn("重新開始（清除進度）", () => { P.done = []; P.answers = {}; P.lab = {}; P.play = {}; goto(KEYS[0]); })));
   }
   app.replaceChildren(...out);
@@ -155,10 +157,10 @@ function reportFig(P, draw) {
     box.append(h("p", {}, "上面的評估用的是", h("b", {}, "一般感測器資料庫"), `（市面常見的感測器），所以能選到 ${n.cam_name}（${pyFormat(n.cam_h, ",.0f")} px）。「工業相機方案評估」只比對`, h("b", {}, "公司已建檔的型錄"),
       `。工件在輸送帶上移動，要用全域快門；型錄裡最寬的全域快門面掃相機是 ${pyFormat(c.widest, ",.0f")} px，視野 ${g(n.need_x)} mm 時瑕疵只佔 `, h("b", {}, `${pyFormat(c.widest_px, ".2f")} px`),
       `，差一點不到 ${g(n.ppd)} px。${c.total} 組裡有 ${c.pixel_fail} 組卡在像素不足，其餘是視野、工作距離或快門不符，所以沒有單台方案通過。`));
-    if (c.alternatives.length) box.append(h("p", {}, "工業相機方案評估試算出、確定能通過的調整："), h("ul", {}, c.alternatives.map((a) => h("li", {}, a.text))));
+    if (c.alternatives.length) box.append(h("p", {}, "以下調整通過型錄初篩，仍需確認空間、成像和客戶允收條件："), h("ul", {}, c.alternatives.map((a) => h("li", {}, a.text))));
     box.append(h("p.muted", {}, "實務上很常見：理論上可行，不代表手上的型錄有剛好的型號。這些調整就是和客戶討論的選項。"));
   }
-  box.append(btn("帶入範例案件到工業相機方案評估　↗", () => stage(c.q), { primary: true }));
+  box.append(h("button.btn.wide", { type: "button", onclick: () => stage(c.q) }, msym("tune"), "帶入範例案件到工業相機方案評估　↗"));
   out.push(box);
   return out;
 }

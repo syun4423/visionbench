@@ -1,4 +1,5 @@
 // 名詞字典（對應 Python views/glossary.py）
+import { helpIcon } from "../ui/form.js";
 import { h, hashOf } from "../core/dom.js";
 import GLOSSARY from "../data/glossary.js";
 import META from "../data/meta.js";
@@ -34,7 +35,7 @@ export function render(app, params = {}) {
   const top = h("div"), list = h("div");
   const search = h("input.search", { type: "search", value: S.q, placeholder: "例如：景深、telecentric、被写界深度", "aria-label": "搜尋名詞" });
   search.addEventListener("input", () => { S.q = search.value; drawList(); });
-  const seg = (items, cur, onPick, label, fmt = (x) => x) => h("div", {}, h("div.label", {}, label),
+  const seg = (items, cur, onPick, label, fmt = (x) => x, help = "") => h("div", {}, h("div.label", { style: "display:flex;align-items:center;gap:6px" }, label, helpIcon(help)),
     h("div.seg", { role: "group", "aria-label": label }, items.map((it) => h("button", { type: "button", "aria-pressed": String(it === cur()), onclick: (e) => {
       onPick(it); e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); drawList();
     } }, fmt(it)))));
@@ -48,7 +49,7 @@ export function render(app, params = {}) {
     top,
     h("div.label", {}, "🔎 搜尋（中、英、日或定義內容）"), search,
     h("div.toolbar", {},
-      seg([ALL, ...LEVELS], () => S.level, (x) => { S.level = x; }, "程度"),
+      seg([ALL, ...LEVELS], () => S.level, (x) => { S.level = x; }, "程度", undefined, "入門：新手先懂這些；專家：深入設計或驗證時才需要"),
       seg(["卡片", "表格"], () => S.view, (x) => { S.view = x; }, "檢視方式"),
       h("label.toggle", {}, figToggle, "只看有圖解的")),
     list);
