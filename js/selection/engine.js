@@ -1,4 +1,5 @@
 // 以型錄規格篩選單站，再以指定站數檢查控制器與介面需求（對應 Python mvtk/selection/engine.py）
+import C from "../data/constants.js";
 import { div, fixed, pyFormat, pyRound } from "../core/py.js";
 import { minBy, sortBy } from "../core/tuple.js";
 import { chooseF } from "../eval/evaluate.js";
@@ -243,7 +244,9 @@ export function hardware(q, cam, optics) {
     if (pc) warn.push(`PC 端另確認 ${q.net} 通訊實作`);
     else if (!((Object.keys(ctrl).length ? ctrl : cam).net || []).includes(q.net)) bad.push("未確認支援指定通訊，排除自動推薦");
   }
-  if (q.bus !== "不限" && q.bus !== cam.bus) bad.push("取像介面不符");
+  const linkMode = q.bus?.startsWith("Camera Link ");
+  if (q.bus !== "不限" && (linkMode ? "Camera Link" : q.bus) !== cam.bus) bad.push("取像介面不符");
+  else if (linkMode) warn.unshift(`型錄僅標明 Camera Link，請核對相機與擷取卡是否支援 ${q.bus}（估算上限 ${C.interfaces[q.bus]} MB/s）`);
   if (q.global_only && cam.shutter === "捲簾") bad.push("快門不符");
   if (q.global_only && !cam.shutter && !line) warn.push("需核對快門種類");
   if ((q.color !== "不限" && cam.color !== q.color) || (q.task === "顏色辨識" && cam.color !== "彩色")) bad.push("色彩需求不符");
@@ -274,6 +277,7 @@ export function hardware(q, cam, optics) {
     const mb = (cam.x * (cam.y ?? 1) * rate * q.bits) / 8e6;
     s.mb = mb;
     cap = { USB3: 400, GigE: 110, "Camera Link": 850 }[cam.bus];
+    if (linkMode && cam.bus === "Camera Link") cap = C.interfaces[q.bus] ?? cap;
     if (mb > cap) bad.push(`每路 ${fixed(mb, 1)} MB/s 超過估計預算 ${cap} MB/s`);
     if (q.count > 1) warn.push(`共用主機需核對 ${fixed(mb * q.count, 1)} MB/s 總吞吐量`);
   }
@@ -304,21 +308,16 @@ export function evaluate(q, models = null) {
   return sortBy(out, (r) => [q.camera ? r.model !== q.camera : false, r.bad.length > 0, r.bad.length, !r.stats.res, r.warn.length, r.fit, ITEMS[r.model].x, r.model]);
 }
 
-/** 評估頁的相機介面 → 選型的取像介面；CoaXPress 等目前型錄沒有對應類別時回傳 null。 */
+// 僅合併相同規格的別名，保留傳輸速率及 Camera Link 模式。
 export function busOf(iface) {
-  if (!iface) return "不限";
-  if (/^(GigE|2\.5GigE|5GigE|10GigE)/.test(iface)) return "GigE";
-  if (/^USB3/.test(iface)) return "USB3";
-  if (/^Camera Link/.test(iface)) return "Camera Link";
-  return null;
+  if (iface === "GigE Vision (1 Gbps)") return "GigE";
+  if (iface === "USB3 Vision (5 Gbps)") return "USB3";
+  return iface || "不限";
 }
+export const BUS_OPTIONS = [...new Set(["不限", "USB3", "GigE", "Camera Link", ...Object.keys(C.interfaces).map(busOf)])];
 
-/** 把面掃（AreaInput）或線掃（LineInput）評估的條件換成方案評估的需求。
- *  相機介面、光源波長、容許模糊圈一併帶入；介面無法對應時保持不限，並在 iface_note 說明。 */
 export function fromArea(base, linear = false) {
-  const bus = busOf(base.interface);
-  const carry = { bus: bus || "不限", ...(base.wl ? { wl: base.wl } : {}), ...(base.k_coc ? { coc: base.k_coc } : {}),
-    ...(bus === null ? { iface_note: `評估頁選的「${base.interface}」在公司型錄沒有對應的取像介面，已改為不限，請另行確認。` } : {}) };
+  const carry = { bus: busOf(base.interface), ...(base.wl ? { wl: base.wl } : {}), ...(base.k_coc ? { coc: base.k_coc } : {}) };
   const q = { ...DEFAULT, ...carry, wd: base.wd, margin: base.margin, defect: base.defect, px: base.ppd, depth: base.dof_req, speed: base.speed, bits: base.bits, proc: base.proc_ms };
   if (linear) Object.assign(q, { width: base.width, height: base.frame_len, task: LINE_TASK });
   else Object.assign(q, { width: base.obj_l, height: base.obj_w, motion_px: base.blur, ratio: base.ratio, subpix: base.subpix, wait_ms: base.move_ms, pipeline: base.pipeline, tol: base.tol, global_only: base.global_only, task: base.tol > 0 ? "尺寸量測" : "表面刮傷",

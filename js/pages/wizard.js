@@ -2,7 +2,7 @@
 import { h } from "../core/dom.js";
 import { S, go } from "../core/session.js";
 import { pyFormat, pyRepr, pyRound } from "../core/py.js";
-import { CODE_TASK, DEFAULT, LINE_TASK, TASKS, fromArea, need } from "../selection/engine.js";
+import { BUS_OPTIONS, CODE_TASK, DEFAULT, LINE_TASK, TASKS, fromArea, need } from "../selection/engine.js";
 import { AREA_DEFAULTS } from "../eval/evaluate.js";
 import { CASE_INPUT } from "../learn/beginner.js";
 import { addComparison, sourceNotes } from "../selection/bench.js";
@@ -70,9 +70,11 @@ export function render(app, params, route) {
   if (saved && saved[0] === source && saved[1] === S.get("mv_rev", 0)) base = saved[2];
   const key = `wiz.${source}.${S.get("mv_rev", 0)}`;
   const q = S.page(key, { ...base, position: base.position ?? 0, confirm: false });
-  const F = makeForm(q, (k) => { if (STRUCT.includes(k)) draw(); else results(); });
+  let res;
+  const F = makeForm(q, (k) => { if (!res || STRUCT.includes(k)) draw(); else results(); });
   const tasks = [...Object.keys(TASKS), "量高度或平面度", "不確定"];
   out.push(h("div.fcols.n2", {}, F.text("name", "案件名稱"), F.select("task", "檢測目的", tasks)));
+  out.push(F.select("bus", "工業相機取像介面（僅套用於 PC 方案）", BUS_OPTIONS));
   // 不確定時，依希望的輸出結果建議檢測目的
   let task = q.task;
   if (q.task === "不確定") {
@@ -135,7 +137,7 @@ export function render(app, params, route) {
     if (!(task in TASKS)) { app.replaceChildren(...out); return; }
   }
   if (task === LINE_TASK && !q.speed) { out.push(note("線掃需指定移動速度。", "warn")); app.replaceChildren(...out); return; }
-  const res = h("div");
+  res = h("div");
   out.push(res);
   function results() {
     const plain = { ...Object.fromEntries(Object.entries(q).filter(([k]) => !UI_KEYS.includes(k))), task };
@@ -151,6 +153,10 @@ export function render(app, params, route) {
     q.sub ||= {};
     for (const t of q.other_tasks) if (t in TASKS) parts.push(subCase(plain, t, q.sub));
     const offers = candidates(plain);
+    if (plain.bus !== "不限" && !offers.some(([, c]) => c.family === "工業相機")) {
+      parts.push(note(`目前沒有符合「${plain.bus}」的工業相機。套裝視覺獨立評估，不套用 PC 介面限制。`, "warn"));
+      if (!offers.length) { res.replaceChildren(...parts); return; }
+    }
     for (const [, , r] of offers) r.warn = [...r.warn, ...sourceNotes(r)];
     parts.push(dataTable(offers.map(([brand, c, r]) => ({ 系列: brand, 型號: r.model, 初篩: r.bad.length ? "未通過" : r.warn.length ? "待確認" : "通過",
       台數: c.count, "整站估算 ms": dfNum(r.stats.station_ms), "預算 ms": dfNum(r.stats.budget_ms), 成本來源: "待 BOM 報價",

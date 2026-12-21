@@ -5,22 +5,27 @@ import { fixed, fmtNum } from "../core/py.js";
 import C from "../data/constants.js";
 import { LINE_DEFAULTS, evaluateLine } from "../eval/evaluate.js";
 import { findOut, findSec, outText } from "../ui/evalkit.js";
-import { cols } from "../ui/form.js";
+import { cols, numberBox } from "../ui/form.js";
 import { fromExisting } from "../selection/workspace.js";
 import { card, evalPage } from "./eval_page.js";
 
 const WL = Object.keys(C.wavelengths), IFS = Object.keys(C.interfaces), d = LINE_DEFAULTS;
-const DEF = { ...d, wl_name: WL[2], unit: "m/min", sp_mmin: (d.speed * 60) / 1000, sp_mms: d.speed, use_enc: false, ppr: 2500, mult: 4, dia: d.enc_dia };
-const speedOf = (S) => (S.unit === "m/min" ? (S.sp_mmin * 1000) / 60 : S.sp_mms);
+const DEF = { ...d, wl_name: WL[2], unit: "m/min", use_enc: false, ppr: 2500, mult: 4, dia: d.enc_dia };
 function base(S) {
   const b = {};
   for (const k of Object.keys(d)) b[k] = S[k];
-  return { ...b, speed: speedOf(S), wl: C.wavelengths[S.wl_name], bits: +S.bits,
+  return { ...b, wl: C.wavelengths[S.wl_name], bits: +S.bits,
     enc_ppr: S.use_enc ? S.ppr : 0, enc_mult: S.use_enc ? +S.mult : 4, enc_dia: S.use_enc ? S.dia : d.enc_dia };
 }
 
 export function render(app) {
   const S = SS.page("line", DEF);
+  // 舊工作階段有兩個速度欄位，只採用上次畫面所選的單位。
+  if ("sp_mmin" in S || "sp_mms" in S) {
+    S.speed = S.unit === "m/min" ? S.sp_mmin * 1000 / 60 : S.sp_mms;
+    delete S.sp_mmin;
+    delete S.sp_mms;
+  }
   evalPage(app, {
     S, crumb: "案件評估 › 線掃描", title: "📏 線掃描相機評估",
     desc: "適用卷材、薄膜、玻璃、鋼板等連續移動物體。在「需求輸入」填寫條件，上方摘要即時更新。",
@@ -29,19 +34,21 @@ export function render(app) {
       const speedBox = h("div"), encBox = h("div");
       const drawSpeed = () => {
         const conv = h("p.muted");
-        const show = () => { conv.textContent = S.unit === "m/min" ? `換算：${fixed(speedOf(S), 1)} mm/s` : `換算：${fixed((speedOf(S) * 60) / 1000, 2)} m/min`; };
-        const inp = S.unit === "m/min" ? F.num("sp_mmin", "線速（m/min）", { min: 0.01 }) : F.num("sp_mms", "線速（mm/s）", { min: 0.1 });
-        inp.addEventListener("input", show); show();
+        // 永遠以 mm/s 儲存。單位切換只改顯示，避免反覆換算累積誤差。
+        const perMinute = S.unit === "m/min";
+        const show = () => {
+          const mmin = S.speed * 0.06;
+          conv.textContent = perMinute ? `換算：${fixed(S.speed, 1)} mm/s` : `換算：${fixed(mmin, 6).replace(/(\.\d{2}.*?)0+$/, "$1")} m/min`;
+        };
+        const inp = numberBox(`線速（${S.unit}）`, () => perMinute ? S.speed * 0.06 : S.speed,
+          (v) => { S.speed = perMinute ? v * 1000 / 60 : v; show(); refresh(); },
+          { min: perMinute ? 0.006 : 0.1, fmt: perMinute ? "%.6f" : "%.2f" });
+        show();
         speedBox.replaceChildren(inp, conv);
       };
       const drawEnc = () => encBox.replaceChildren(S.use_enc ? h("div.fcols.n3", {}, F.int("ppr", "編碼器 PPR", { min: 1 }), F.select("mult", "倍頻", [1, 2, 4]), F.num("dia", "滾輪直徑（mm）", { min: 1 })) : "");
       const unit = F.radio("unit", "速度單位", ["m/min", "mm/s"]);
-      // 只換顯示單位，不改實際速度：切換時把目前速度換算到新單位的欄位
-      unit.addEventListener("change", () => {
-        if (S.unit === "mm/s") S.sp_mms = Math.max(0.1, Number(((S.sp_mmin * 1000) / 60).toFixed(6)));
-        else S.sp_mmin = Math.max(0.01, Number(((S.sp_mms * 60) / 1000).toFixed(6)));
-        drawSpeed(); refresh();
-      });
+      unit.addEventListener("change", drawSpeed);
       const enc = F.toggle("use_enc", "計算編碼器分頻");
       enc.addEventListener("change", drawEnc);
       drawSpeed(); drawEnc();

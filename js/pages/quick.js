@@ -284,7 +284,7 @@ export function render(app) {
       dyn.replaceChildren(
         h("p.muted", {}, S.task === LINE_TASK ? `曝光 ${g(target.expo)} µs · 每幀長 ${g(target.height)} mm · 每幀處理 ${g(target.proc)} ms`
           : `曝光 ${g(target.expo)} µs · 平均 ${g(target.fps)} 張／秒 · 每張平均處理 ${g(target.proc)} ms · 全公差帶 ${g(target.tol)} mm。保留定位偏差與餘量，型號、光圈與打光另行確認。`),
-        ready ? null : h("div.note", {}, "請確認曝光至少 0.01 µs、平均需求至少 0.01 fps，線掃需有移動速度。"),
+        ready ? "" : h("div.note", {}, "請確認曝光至少 0.01 µs、平均需求至少 0.01 fps，線掃需有移動速度。"),
         h("div.btnrow", {},
           h("button.btn", { disabled: !ready, onclick: () => stage(target) }, "工業相機方案"),
           h("button.btn", { disabled: !ready || S.task === LINE_TASK, onclick: () => stage(switchFamily(target, "套裝視覺")) }, "套裝視覺方案"),
@@ -299,7 +299,7 @@ export function render(app) {
     handoff.replaceChildren(h("h4", {}, "帶入實際型號選型"),
       H.select("task", "檢測目的", tasks),
       H.radio("dist", "採用工作距離", dists.map((v) => [`${g(v)} mm` + (v === inputs.wd ? "（原始）" : "（速算建議）"), v])),
-      inputs.exposure_ms ? null : H.num("actual", "試算曝光 ms（未知時需補填才可帶入）", { min: 0, fmt: "%.5f" }),
+      inputs.exposure_ms ? "" : H.num("actual", "試算曝光 ms（未知時需補填才可帶入）", { min: 0, fmt: "%.5f" }),
       extra, dyn);
   }
 

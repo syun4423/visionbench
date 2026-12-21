@@ -19,8 +19,9 @@ export function candidates(base) {
   const seen = new Set(), out = [];
   for (const family of Object.keys(PLATFORMS)) {
     if (family === "套裝視覺" && base.task === LINE_TASK) continue;
-    const q = { ...base, family, camera: "", lens: "", controller: "", light: "", driver: "", bus: "不限" };
+    const q = { ...base, family, camera: "", lens: "", controller: "", light: "", driver: "", bus: family === "工業相機" && base.bus !== "FH" ? (base.bus || "不限") : "不限" };
     for (const result of evaluate(q)) {
+      if (result.bad.includes("取像介面不符")) continue;
       const brand = brandOf(result.model);
       if (seen.has(brand)) continue;
       seen.add(brand);

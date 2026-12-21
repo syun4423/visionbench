@@ -5,7 +5,7 @@ import { TITLES } from "../core/nav.js";
 import { pyFormat, pyRepr, pyRound } from "../core/py.js";
 import { ITEMS, cite } from "../selection/catalog.js";
 import { NETWORKS, OUTPUTS, addComparison, checked } from "../selection/bench.js";
-import { CODE_TASK, DEFAULT, LENSES, LICENSE, LINE_TASK, TASKS, alternatives, assess, cameras, evaluate, need, options, plan } from "../selection/engine.js";
+import { BUS_OPTIONS, CODE_TASK, DEFAULT, LENSES, LICENSE, LINE_TASK, TASKS, alternatives, assess, cameras, evaluate, need, options, plan } from "../selection/engine.js";
 import { overhead, side } from "../selection/drawing.js";
 import { brandOf, startGuide } from "../selection/journey.js";
 import { STATS, snapshot } from "../selection/projects.js";
@@ -81,10 +81,10 @@ export function render(app, params, route) {
       h("div", {}, h("b", {}, "03　工件與系統"), pickF("表面", "surface", ["反光金屬", "鏡面", "曲面", "霧面", "透明"]), pickF("色彩需求", "color", ["不限", "黑白", "彩色"]),
         pickF("PLC 通訊", "net", NETWORKS), kit ? pickF("指定 FH AI 功能", "ai", ["不指定", "精細比對", "傷痕抽出", "缺陷學習"]) : null,
         F.int("count", "視點台數", { min: 1, max: 64 }), F.toggle("global_only", "排除已知捲簾快門"))));
-    out.push(h("details", { open: ["camera", "lens", "controller"].some((k) => q[k]) || null }, h("summary", {}, "指定現有設備、取像介面與 I/O"),
+    out.push(h("details", { open: (!kit && q.bus !== "不限") || ["camera", "lens", "controller"].some((k) => q[k]) || null }, h("summary", {}, "指定現有設備、取像介面與 I/O"),
       cols(h("div", {}, pickF(kit ? "指定相機／讀碼器" : "指定工業相機", "camera", ["", ...cameras(family)], (m) => m || "自動選擇"), pin("指定鏡頭（共用庫）", "lens", LENSES),
         kit ? pin("指定 FH 控制器", "controller", ["控制器"]) : null),
-      h("div", {}, kit ? null : pickF("取像介面", "bus", ["不限", "USB3", "GigE", "Camera Link"]), pickF("每像素傳輸位元數", "bits", [...new Set([8, 10, 12, 16, 24, 32, q.bits])].sort((a, b) => a - b)),
+      h("div", {}, kit ? null : pickF("取像介面", "bus", BUS_OPTIONS), pickF("每像素傳輸位元數", "bits", [...new Set([8, 10, 12, 16, 24, 32, q.bits])].sort((a, b) => a - b)),
         kit ? pickF("FQ2 輸出", "io", OUTPUTS) : null)),
       btn("解除設備指定", () => replace({ camera: "", lens: "", controller: "", light: "", driver: "" }))));
     out.push(h("p.muted", {}, "處理時間按單路連續取像初篩。含傳輸、緩衝、推論及 PLC 往返的整站節拍仍需驗證。"));
@@ -203,6 +203,14 @@ export function render(app, params, route) {
   let tabEl;
   function refresh() {
     results = evaluate(q);
+    if (!kit && !q.camera && q.bus !== "不限") {
+      results = results.filter((row) => !row.bad.includes("取像介面不符"));
+      if (!results.length) {
+        summary.replaceChildren(note(`目前型錄沒有符合「${q.bus}」的${linear ? "線掃" : "面掃"}相機。已保留指定規格，請在「需求與設備」調整取像介面或另查型錄。`, "warn"));
+        fill(V.tab || 0);
+        return;
+      }
+    }
     if (!results.length) {
       summary.replaceChildren(note(`${family}路線目前沒有適用這個檢測目的的相機。請改檢測目的，或用上方按鈕改看${other}。`, "warn"));
       resultPane.replaceChildren();
