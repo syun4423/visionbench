@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-vb-theme="ukiyo">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,8 +13,15 @@
 <link rel="stylesheet" href="css/quick.css">
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/theme-shell.css">
-<script>try{const t=localStorage.getItem("visionbench.theme.v1");if(t&&t!=="original")document.documentElement.dataset.vbTheme=t}catch{}</script>
-<script type="module" src="js/main.js"></script>
+<script>
+try {
+  const theme = localStorage.getItem("visionbench.theme.v1");
+  const root = document.documentElement;
+  if (theme === "original") delete root.dataset.vbTheme;
+  else if (["ukiyo", "washi", "notebook"].includes(theme)) root.dataset.vbTheme = theme;
+} catch { /* 無法讀取偏好時保留浮世繪 */ }
+</script>
+<script type="module" src="js/main.js?v=ukiyo-first"></script>
 </head>
 <body>
 <button class="nav-toggle" aria-label="開啟選單" aria-expanded="false">☰</button>

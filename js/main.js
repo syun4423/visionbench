@@ -36,18 +36,17 @@ toggle.addEventListener("click", () => { const open = document.body.classList.to
 nav.addEventListener("click", (e) => { if (e.target.closest("a")) { document.body.classList.remove("nav-open"); toggle.setAttribute("aria-expanded", "false"); } });
 
 // 佈景主題（同 picker.js：存在 localStorage，四種主題）
-const THEMES = { original: "原版深色", washi: "和紙蠟筆", notebook: "手繪文具", ukiyo: "浮世繪" };
+const THEMES = { ukiyo: "浮世繪", washi: "和紙蠟筆", notebook: "手繪文具", original: "原版深色" };
 picker.innerHTML = `<button class="palette" type="button" aria-label="佈景主題" title="佈景主題" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M12 2C6 2 2 6.5 2 12s4.5 10 10 10c2 0 2.7-1.5 1.6-3.1C12 16.5 13.5 15 16 15h2c6 0 5.6-13-6-13Z"/><circle cx="6.5" cy="12" r="1.5"/><circle cx="9" cy="7.5" r="1.5"/><circle cx="14" cy="6.9" r="1.5"/><circle cx="17.8" cy="10" r="1.5"/></svg></button><dialog aria-labelledby="vb-theme-title"><header><strong id="vb-theme-title">佈景主題</strong><button class="close" type="button" aria-label="關閉">×</button></header><div class="choices">${Object.entries(THEMES).map(([k, v]) => `<button type="button" value="${k}">${v}</button>`).join("")}</div></dialog>`;
 {
   const tdlg = picker.querySelector("dialog"), buttons = [...tdlg.querySelectorAll("button[value]")], rootEl = document.documentElement;
   const apply = (value) => {
-    const theme = value in THEMES ? value : "original";
+    const theme = Object.hasOwn(THEMES, value) ? value : "ukiyo";
     if (theme === "original") delete rootEl.dataset.vbTheme; else rootEl.dataset.vbTheme = theme;
     for (const b of buttons) b.setAttribute("aria-pressed", String(b.value === theme));
   };
-  let saved = rootEl.dataset.vbTheme;
-  try { saved = localStorage.getItem("visionbench.theme.v1") || saved; } catch { /* 僅本次 */ }
-  apply(saved);
+  // index.html 已在首次繪製前套用偏好，深色主題不設 data-vb-theme。
+  apply(rootEl.dataset.vbTheme || "original");
   picker.querySelector(".palette").onclick = () => { tdlg.showModal(); tdlg.querySelector('[aria-pressed="true"]')?.focus(); };
   tdlg.querySelector(".close").onclick = () => tdlg.close();
   tdlg.onclick = (e) => { if (e.target === tdlg) { const r = tdlg.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) tdlg.close(); } };
