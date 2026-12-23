@@ -7,6 +7,7 @@ import { pageHeader } from "./ui/common.js";
 const mod = (path) => () => import(path);
 const PRODUCT = mod("./pages/products.js");
 export const PAGES = {
+  precision: mod("./pages/precision.js"),
   calculators: mod("./pages/calculators.js"), glossary: mod("./pages/glossary.js"), quick: mod("./pages/quick.js"),
   area_eval: mod("./pages/area_eval.js"), line_eval: mod("./pages/line_eval.js"), eval_3d: mod("./pages/eval_3d.js"), eval_ai: mod("./pages/eval_ai.js"),
   products: PRODUCT, omron: PRODUCT, ...Object.fromEntries(Object.keys(PRODUCTS).map((k) => [k, PRODUCT])),

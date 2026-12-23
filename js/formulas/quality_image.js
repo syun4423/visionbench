@@ -5,11 +5,11 @@ function parseNumbers(text) {
   for (const sep of [",", "\n", "\t", ";", "，"]) text = text.split(sep).join(" ");
   const vals = text.split(/\s+/).filter((x) => x.trim()).map((x) => {
     const v = Number(x);
-    if (Number.isNaN(v) || !/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$|^[+-]?(inf|infinity|nan)$/i.test(x))
+    if (!Number.isFinite(v) || !/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$|^[+-]?(inf|infinity|nan)$/i.test(x))
       throw new ValueError(`could not convert string to float: '${x}'`);
     return v;
   });
-  if (vals.length < 2) throw new ValueError("至少需要 2 筆數據");
+  if (vals.length < 2) throw new ValueError("請提供同一工件至少 2 筆量測值，才能計算樣本標準差。");
   return vals;
 }
 const normCdf = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
@@ -18,9 +18,9 @@ export default {
   accuracy_rule({ tol, ratio, r, k }) {
     needPositive({ 公差帶: tol, 比例: ratio, 像素解析度: r, 次像素係數: k });
     const need = tol / ratio, theo = r * k, st = theo <= need ? OK : theo <= need * 2 ? WARN : NG;
-    return [out("系統需達精度", need * 1000, "µm"),
-      out("理論量測精度（像素 × 係數）", theo * 1000, "µm", st,
-        { ok: "符合", warn: "介於 1/10~1/5 公差，可與客戶協商用 5:1", ng: "精度不足，需提高解析度" }[st]),
+    return [out("取樣目標（全公差帶 ÷ 比例）", need * 1000, "µm"),
+      out("取樣初估（像素間距 × 係數）", theo * 1000, "µm", st,
+        { ok: "符合取樣目標，仍須實測重複性", warn: "超出取樣目標，請確認選型條件", ng: "超出取樣目標，需提高解析度" }[st]),
       out("所需最大像素解析度", (need / k) * 1000, "µm/px")];
   },
 
@@ -28,11 +28,13 @@ export default {
     const vals = parseNumbers(data), n = vals.length;
     const mean = vals.reduce((s, x) => s + x, 0) / n;
     const sd = Math.sqrt(vals.reduce((s, x) => s + (x - mean) ** 2, 0) / (n - 1));
-    const outs = [out("樣本數", n, ""), out("平均值", mean, ""), out("標準差 σ", sd, ""),
-      out("重複性 ±3σ", 3 * sd, ""), out("6σ 分布寬度", 6 * sd, ""), out("全距 Max − Min", Math.max(...vals) - Math.min(...vals), "")];
+    const metric = (label,value,note="") => out(label,value,"",null,note,6);
+    const outs = [out("量測次數 n", n, "次"), metric("平均值",mean),metric("最小值",Math.min(...vals)),metric("最大值",Math.max(...vals)),
+      metric("實際跳動全距",Math.max(...vals)-Math.min(...vals),"本批最大值 − 最小值"), metric("樣本標準差 s",sd,"由本批讀值估計 σ"),
+      metric("估計半寬 3s",3*sd,"以平均值為中心，上下各 3s"),metric("估計分布寬度 6s",6*sd)];
     if (tol > 0) {
-      const p = ((6 * sd) / tol) * 100, st = p <= 10 ? OK : p <= 30 ? WARN : NG;
-      outs.push(out("6σ / 公差", p, "%", st, { ok: "優良", warn: "有條件接受", ng: "重複性不足" }[st]));
+      const p=6*sd/tol*100, band=p<=10?"≤ 10%":p<=30?"10%～30%":"> 30%";
+      outs.push(out("6s 佔全公差帶",p,"%",null,"參考區間 "+band+"，驗收依約定規格",2));
     }
     return outs;
   },

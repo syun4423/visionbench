@@ -1,5 +1,6 @@
 // 專案版本與工程紀錄（對應 Python views/projects.py）。BOM 與評估報告、測試紀錄共用。
 // 網頁版：版本存在使用者自己瀏覽器的 localStorage，可匯出／匯入備份檔。
+import { lab } from "./precision.js";
 import { h } from "../core/dom.js";
 import { S, go } from "../core/session.js";
 import { TITLES } from "../core/nav.js";
@@ -102,8 +103,24 @@ export function render(app, params, route) {
     shortBox.replaceChildren(...shortages(c).map((x) => note(x + "。儲存與匯出將標示尚未驗算。", "warn")));
   }
   out.push(h("div.savebar", {}, stateText, btn("帶回重新評估", () => stage(pinned(c)), { disabled: !r.model }), saveBtn,
-    h("a", { href: "#/" + (isTests ? "projects" : "records") }, isTests ? "編輯 BOM 與匯出報告" : `測試紀錄（${c.tests.length} 筆）`)), shortBox, warnBox);
+    h("a", { href: "#/" + (isTests ? "projects" : "records") }, isTests ? "編輯 BOM 與匯出報告" : `測試紀錄（${c.tests.length+(c.validation?.length||0)} 筆）`)), shortBox, warnBox);
 
+  if (isTests) {
+    const pending=S.get("precision_plan");
+    if(pending) out.push(h("details",{},h("summary",{},"檢視實務速算快照"),h("p",{},pending.summary),
+      btn("附加這份初評至本案",()=>{c.sampling_plan=pending.summary;saveCase();draw();})));
+    if(c.sampling_plan)out.push(note("本案初評快照　"+c.sampling_plan),btn("移除本案初評快照",()=>{delete c.sampling_plan;saveCase();draw();}));
+    out.push(lab("records",entry=>{
+      (c.validation??=[]).push(entry);
+      saveCase(); S.set("saved_notice","已加入草稿，請儲存新版本。");draw();
+    }));
+    for (const [i,row] of (c.validation||[]).entries())out.push(h("details",{},
+      h("summary",{},[row.day,row.type,row.batch,row.verdict].join(" · ")),
+      h("p",{},row.condition),h("p",{},row.criteria),h("p",{},row.summary),
+      h("pre",{style:"white-space:pre-wrap;overflow-wrap:anywhere"},row.raw),
+      btn("從草稿移除",()=>{c.validation.splice(i,1);saveCase();draw();})));
+    out.push(h("h3",{},"批次與節拍紀錄"));
+  }
   let sums = () => {};
   if (!isTests) {
     // ── 設備與成本

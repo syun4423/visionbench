@@ -118,6 +118,7 @@ function formulaTool(f, prefill) {
     else {
       try { outs = f.compute({ ...vals }); }
       catch (e) { resBox.append(section("結果"), h("div.note.err", {}, "無法計算：" + (e instanceof ValueError ? e.message : "輸入值不合理"))); }
+      if(f.id==="repeatability"&&vals.data===defaults(f).data)resBox.append(h("div.note",{},"預填資料僅供練習。請貼入同一工件的重拍讀值。"));
       if (outs) resBox.append(section("結果", worst(outs)), outRows(outs));
     }
     chartBox.replaceChildren();

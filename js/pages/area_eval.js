@@ -42,7 +42,7 @@ export function render(app, params = {}) {
             cols(G.num("margin", "定位餘量（%）", { min: 0, max: 200, help: "工件位置偏差、治具公差，常用 10~20%" }), G.num("overlap", "多相機重疊（mm）", { min: 0 })),
             cols(G.num("defect", "最小瑕疵（mm）", { min: 0.0001, fmt: "%.4f" }), G.num("ppd", "瑕疵涵蓋像素（px）", { min: 1, max: 50, step: 0.5, help: "一般 3~4 px；低對比或要分類 ≥ 5 px" }))),
           card("② 尺寸量測（非量測案件公差填 0）", G.num("tol", "量測公差帶（mm）", { min: 0, fmt: "%.4f", help: "例如 ±0.05 mm 則填 0.1；填 0 代表只做外觀檢查" }),
-            cols(G.num("ratio", "量測能力比 n:1", { min: 1, max: 50, step: 1 }), G.num("subpix", "次像素係數", { min: 0.05, max: 1, step: 0.05, help: "保守 1.0、一般 0.5、理想 0.1~0.25" })))),
+            cols(G.num("ratio", "量測能力比 n:1", { min: 1, max: 50, step: 1 }), G.num("subpix", "次像素係數", { min: 0.05, max: 1, step: 0.05, help: "不計次像素填 1。僅依已知工具規格或同條件打樣填較小值，不代表實測誤差。" })))),
         h("div.grid2.gap-m", {},
           card("③ 光學條件", cols(G.num("wd", "工作距離 WD（mm）", { min: 1 }), G.num("dof_req", "需求景深／高低差（mm）", { min: 0 })),
             cols(G.num("k_coc", "容許模糊（px）", { min: 0.5, max: 5, step: 0.5 }), G.select("wl_name", "光源波長", WL))),

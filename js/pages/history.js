@@ -34,9 +34,10 @@ export function render(app, params, route) {
     sel.addEventListener("change", () => { V.key = +sel.value; redraw(); });
     const c = load(V.key), { q, r } = c;
     const card = h("div.card", {}, h("h3", {}, q.name), h("p.muted", {}, [q.customer, q.task, r.route, r.model, r.lens].filter(Boolean).join("　／　")),
-      h("div.metrics", {}, [["BOM 項目", c.bom.length], ["實測筆數", c.tests.length], ["成本 TWD", money(total(c.bom, "單位成本"))]].map(([k, v]) => h("div.metric", {}, h("span", {}, k), h("b", {}, String(v))))));
+      h("div.metrics", {}, [["BOM 項目", c.bom.length], ["實測筆數", c.tests.length+(c.validation?.length||0)], ["成本 TWD", money(total(c.bom, "單位成本"))]].map(([k, v]) => h("div.metric", {}, h("span", {}, k), h("b", {}, String(v))))));
     if (checklistOnly(c)) card.append(note("設備清單尚未驗算", "warn"));
     if (r.bad.length) card.append(note(r.bad.join(" ／ "), "warn"));
+    if (c.validation?.length) card.append(dataTable(c.validation.map(v=>({"批次":v.batch,"任務":v.type,"允收條件":v.criteria,"結果":v.verdict}))));
     if (c.tests.length) card.append(dataTable(c.tests));
     const need = pending();
     const cb = h("input", { type: "checkbox" });

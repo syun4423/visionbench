@@ -56,7 +56,7 @@ export function lensFor(sensorLen, fov, wd, npx) {
 }
 
 // ===================================================================== 面掃描
-export const AREA_DEFAULTS = { obj_l: 80.0, obj_w: 60.0, margin: 15.0, defect: 0.1, ppd: 3.0, tol: 0.0, ratio: 10.0, subpix: 0.5, overlap: 5.0,
+export const AREA_DEFAULTS = { obj_l: 80.0, obj_w: 60.0, margin: 15.0, defect: 0.1, ppd: 3.0, tol: 0.0, ratio: 10.0, subpix: 1.0, overlap: 5.0,
   wd: 300.0, dof_req: 2.0, k_coc: 2.0, wl: 550.0, speed: 0.0, blur: 1.0, exposure_static: 2000.0, bits: 8, interface: "USB3 Vision (5 Gbps)",
   ppm: 60.0, proc_ms: 150.0, move_ms: 0.0, pipeline: false, global_only: true, sensor_choice: "" };
 export const AREA_LABELS = { obj_l: ["工件長", "mm"], obj_w: ["工件寬", "mm"], margin: ["定位餘量", "%"], defect: ["最小瑕疵", "mm"], ppd: ["瑕疵涵蓋像素", "px"],
@@ -142,8 +142,8 @@ export function evaluateArea(input) {
 
   if (inp.tol > 0) {
     const need = inp.tol / inp.ratio, theo = r * inp.subpix, st = theo <= need ? OK : theo <= need * 2 ? WARN : NG;
-    secs.push(section("7. 量測精度", [out("系統需達精度", need * 1000, "µm"),
-      out("理論量測精度", theo * 1000, "µm", st, `${fixed(r * 1000, 1)} µm/px × ${g(inp.subpix)}`)], ["accuracy_rule", "repeatability", "grr"]));
+    secs.push(section("7. 尺寸量測取樣初估", [out("取樣目標", need * 1000, "µm"),
+      out("取樣初估", theo * 1000, "µm", st, `${fixed(r * 1000, 1)} µm/px × ${g(inp.subpix)}，實際跳動需重複量測`)], ["accuracy_rule", "repeatability", "grr"]));
   }
   const extra = { obj_l: inp.obj_l, obj_w: inp.obj_w, need_x: needX, need_y: needY, fov_x: chosen.fov_x, fov_y: chosen.fov_y, nx: chosen.nx, ny: chosen.ny,
     overlap: inp.overlap, f: fStd, wd: wdUsed, m, n_f: nF, dof: d, dof_req: inp.dof_req, r, defect: inp.defect, speed: inp.speed };

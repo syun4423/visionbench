@@ -443,12 +443,12 @@ function figCycle({ shots = 2, exp = 1, transfer = 15, proc = 120, move = 50, mo
 // ===================================================================== 7. 精度與品質
 function figAccuracy({ tol = 0.1, ratio = 10, r = 0.01, k = 0.5 }) {
   const W = 540, H = 210, x0 = 40, bw = 460, n = int(clamp(ratio, 1, 20));
-  let b = text(x0, 20, "公差帶切成 n 等分，系統精度需 ≤ 1 等分", 12, "start", INK, 600);
+  let b = text(x0, 20, "全公差帶切成 n 等分，以 1 等分為取樣目標", 12, "start", INK, 600);
   for (let i = 0; i < n; i++) b += rect(x0 + (i * bw) / n, 40, bw / n, 30, i === 0 ? ACC : ACC_L, ACC, 1);
   b += hdim(x0, x0 + bw, 90, `公差帶 ${_f(tol, 4)} mm`, INK, 12, false);
   const need = ratio ? tol / ratio : 0, theo = r * k, s = tol ? bw / tol : 0, col = theo <= need ? OK : theo <= 2 * need ? WARN : NG;
   b += rect(x0, 130, clamp(r * s, 1, bw), 18, "#94a3b8", "none", 0, 3) + text(x0 + clamp(r * s, 1, bw) + 6, 139, `1 像素 ${_f(r * 1000)} µm`, 11, "start");
-  b += rect(x0, 158, clamp(theo * s, 1, bw), 18, col, "none", 0, 3) + text(x0 + clamp(theo * s, 1, bw) + 6, 167, `理論精度 ${_f(theo * 1000)} µm（×${_f(k)}）`, 11, "start", col, 700);
+  b += rect(x0, 158, clamp(theo * s, 1, bw), 18, col, "none", 0, 3) + text(x0 + clamp(theo * s, 1, bw) + 6, 167, `取樣初估 ${_f(theo * 1000)} µm（×${_f(k)}）`, 11, "start", col, 700);
   b += text(x0 + bw / n / 2, 55, `${_f(need * 1000)}µm`, 10, "middle", "#fff", 700);
   return svg(W, H, b);
 }
@@ -463,18 +463,18 @@ function pyFloat(x) {
 function figRepeat({ data = "", tol = 0 }) {
   const W = 540, H = 220;
   let vals;
-  try { vals = String(data).replace(/,/g, " ").replace(/，/g, " ").split(/\s+/).filter(Boolean).map(pyFloat); } catch { vals = []; }
-  if (vals.length < 2) return svg(W, H, text(W / 2, H / 2, "請輸入至少 2 筆數據", 13, "middle", MUTED));
+  try { vals = String(data).replace(/,/g, " ").replace(/[，;]/g, " ").split(/\s+/).filter(Boolean).map(pyFloat); } catch { vals = []; }
+  if (vals.length < 2 || !vals.every(Number.isFinite)) return svg(W, H, text(W / 2, H / 2, "請輸入同一工件至少 2 筆有效讀值", 13, "middle", MUTED));
   const mu = vals.reduce((a, x) => a + x, 0) / vals.length, sd = Math.sqrt(vals.reduce((a, x) => a + (x - mu) ** 2, 0) / (vals.length - 1));
   let lo = Math.min(Math.min(...vals), mu - 3.5 * sd), hi = Math.max(Math.max(...vals), mu + 3.5 * sd);
   if (hi === lo) hi += 1;
   const y = (v) => 190 - ((v - lo) / (hi - lo)) * 160, x0 = 60, x1 = 510;
   let b = rect(x0, y(mu + 3 * sd), x1 - x0, y(mu - 3 * sd) - y(mu + 3 * sd), ACC_L, "none", 0);
   b += line(x0, y(mu), x1, y(mu), ACC, 1.5) + text(x1 + 4, y(mu), "平均", 10, "start", ACC);
-  b += text(x1 + 4, y(mu + 3 * sd), "+3σ", 10, "start", ACC) + text(x1 + 4, y(mu - 3 * sd), "−3σ", 10, "start", ACC);
+  b += text(x1 + 4, y(mu + 3 * sd), "+3s", 10, "start", ACC) + text(x1 + 4, y(mu - 3 * sd), "−3s", 10, "start", ACC);
   const step = (x1 - x0 - 20) / Math.max(vals.length - 1, 1);
   vals.forEach((v, i) => { b += circle(x0 + 10 + i * step, y(v), 4, INK, "#fff", 1); });
-  b += text(x0, 16, `n = ${vals.length}　σ = ${pyFormat(sd, ".4g")}　±3σ = ${pyFormat(3 * sd, ".4g")}`, 12, "start", INK, 700);
+  b += text(x0, 16, `n = ${vals.length}　樣本標準差 s = ${pyFormat(sd, ".4g")}　±3s = ${pyFormat(3 * sd, ".4g")}`, 12, "start", INK, 700);
   return svg(W, H, b);
 }
 

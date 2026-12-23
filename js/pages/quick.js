@@ -23,7 +23,7 @@ function card(no, title, status, body, note = "", o = {}) {
 
 const DEFINE = {
   "視野怎麼算？": ["視野 FOV（Field of View）", "相機一張影像實際拍到的物體範圍，寬 × 高，單位 mm。這裡算的是「需要的視野」：要涵蓋工件，再加上工件位置變動的最小範圍。"],
-  "需要像素怎麼算？": ["需要像素（解析度）", "感測器在水平、垂直方向各至少要有幾個像素點（px），最小瑕疵才能在影像上佔到設定的像素數。用來挑相機。"],
+  "需要像素怎麼算？": ["需要像素（解析度）", "感測器在水平、垂直方向各至少要有幾個像素點（px），取樣特徵才能在影像上佔到設定的像素數。用來挑相機。"],
   "物方解析度和步驟 2 有什麼不同？": ["物方解析度（不等於量測準確度）", "影像上一個像素對應到物體上的實際長度，單位 µm/px 或 mm/px。數字越小，看得越細。"],
   "簡化版和完整版差在哪？": ["焦距 f", "鏡頭的光學焦距，單位 mm。在同一個工作距離下，焦距越長，視野越小、放大越多。這一步算出要拍到需要的視野，理論上該用幾 mm 的鏡頭。"],
   "為什麼取短一點的焦距？": ["市售焦距、工作距離 WD、實際視野", "市售焦距是買得到的鏡頭規格；工作距離 WD 是鏡頭到工件的距離（mm）；實際視野是換成市售焦距後，相機真正拍到的範圍。"],
@@ -32,7 +32,7 @@ const DEFINE = {
   "景深怎麼看？": ["景深 DOF（Depth of Field）", "工件沿鏡頭方向前後移動時，影像仍然清楚（模糊不超過容許值）的距離範圍，單位 mm。"],
   "曝光上限怎麼來？": ["曝光時間上限", "曝光時間是感測器收光的時間，單位 µs。上限是工件在移動中拍照時，拖影不超過容許像素的最長曝光時間。"],
   "節拍怎麼算？": ["產線節拍（Takt Time）", "產線每一件工件允許花的時間，單位 ms；這一步拿它和視覺系統每一件預估需要的時間（取像 ＋ 處理）比較。"],
-  "10:1 法則是什麼？": ["量測解析度（10:1 法則）", "量測系統能分辨的最小尺寸。10:1 初估以全公差帶除以 10 為取樣目標，準確度仍須實測。"],
+  "10:1 法則是什麼？": ["量測解析度（10:1 法則）", "選型時的取樣目標。10:1 初估以全公差帶除以 10 為取樣目標，準確度仍須實測。"],
   "線掃行頻怎麼算？": ["行頻（Line Rate）", "線掃描相機每秒能拍幾行影像，單位 kHz（千行／秒）。行頻不夠時，影像在移動方向會被拉長或漏拍。"],
 };
 function tip(title, body) {
@@ -67,26 +67,26 @@ function results(s, inputs) {
   const cards = [];
   const base = [inputs.width + 2 * inputs.position, inputs.height + 2 * inputs.position];
   const extra = fo.map((f, k) => (f - base[k]) / 2);
-  cards.push(card("1", "視野 FOV", null, line("需要視野", "(工件 + 2 × 定位誤差) × (1 + 餘量)", `${pair(fo)} mm`), "", { third: true, help: tip("視野怎麼算？", `
-<p><b>為什麼是 2 × 定位誤差</b>：工件可能往左偏、也可能往右偏，兩邊都要留，所以乘 2（上下同理）。</p>
-<p><b>為什麼還要乘 (1 + 餘量)</b>：2 × 定位誤差只算到工件「平移」到最偏的位置，這時工件邊緣剛好貼著畫面邊界。餘量補的是定位誤差以外、同樣會讓工件跑出畫面或拍不好的因素：</p>
+  cards.push(card("1", "視野 FOV", null, line("需要視野", "(工件 + 2 × 來料偏移) × (1 + 餘量)", `${pair(fo)} mm`), "", { third: true, help: tip("視野怎麼算？", `
+<p><b>為什麼是 2 × 來料偏移</b>：工件可能往左偏、也可能往右偏，兩邊都要留，所以乘 2（上下同理）。</p>
+<p><b>為什麼還要乘 (1 + 餘量)</b>：2 × 來料偏移只算到工件「平移」到最偏的位置，這時工件邊緣剛好貼著畫面邊界。餘量補的是來料偏移以外、同樣會讓工件跑出畫面或拍不好的因素：</p>
 <ul><li><b>工件旋轉</b>：歪 θ 度，外框變成 寬 × cosθ + 高 × sinθ（80 × 60 歪 2° 約多 2 mm）</li>
 <li><b>工件尺寸公差</b>、<b>相機支架安裝偏差</b></li>
 <li><b>WD 變化</b>：工件或治具高度改變，視野跟著等比例縮放</li>
 <li><b>畫面邊緣</b>：四角有暗角、畸變，找邊工具也要看到邊外一點背景</li></ul>
-<p class='qk-pop-calc'>目前：只補定位誤差 ${pair(base)} mm → 加 ${num(inputs.margin, 1)}% 後 ${pair(fo)} mm，每邊多約 ${pair(extra)} mm</p>
+<p class='qk-pop-calc'>目前：只補來料偏移 ${pair(base)} mm → 加 ${num(inputs.margin, 1)}% 後 ${pair(fo)} mm，每邊多約 ${pair(extra)} mm</p>
 <table><tr><th>定位方式</th><th>一般餘量</th></tr>
 <tr><td>精密治具、定位銷</td><td>5–10%</td></tr>
 <tr><td>治具或靠邊，有間隙</td><td>10–15%</td></tr>
 <tr><td>輸送帶、導板</td><td>15–25%</td></tr>
 <tr><td>散料、任意擺放</td><td>25–50%</td></tr></table>
-<p>量測案偏小（解析度優先），有無、讀碼可以偏大。已經把旋轉和安裝偏差算進「定位誤差」的話，餘量填 0，不要重複加。餘量加 10%，解析度也差 10%。</p>`) }));
+<p>量測案偏小（解析度優先），有無、讀碼可以偏大。已經把旋轉和安裝偏差算進「來料偏移」的話，餘量填 0，不要重複加。餘量加 10%，解析度也差 10%。</p>`) }));
   const need = px.need, needPx = px.need_px;
   cards.push(card("2", "需要像素", px.status,
-    line("需要至少", "視野 ÷ 最小瑕疵 × 佔幾像素（進位）", `${pair(needPx, 0)} px`) + line("選用", esc(px.sensor) + (!inputs.sensor ? "（自動）" : ""), `${pair(px.px, 0)} px`),
+    line("需要至少", "視野 ÷ 取樣特徵 × 佔幾像素（進位）", `${pair(needPx, 0)} px`) + line("選用", esc(px.sensor) + (!inputs.sensor ? "（自動）" : ""), `${pair(px.px, 0)} px`),
     px.enough ? "" : px.any_fits ? "目前選的相機像素不夠，請改選較高像素（或改回自動）。" : "代表感測器清單裡都不夠，請分區拼接或放寬瑕疵像素。",
     { third: true, help: tip("需要像素怎麼算？", `
-<p><b>視野 ÷ 最小瑕疵</b>＝視野裡排得下幾個瑕疵；只佔 1 像素的瑕疵可能剛好落在兩個像素中間而被稀釋，所以再 <b>× 佔幾像素</b>。水平、垂直各算一次，兩軸都要夠。</p>
+<p><b>視野 ÷ 取樣特徵</b>＝視野裡排得下幾個特徵；只佔 1 像素的瑕疵可能剛好落在兩個像素中間而被稀釋，所以再 <b>× 佔幾像素</b>。水平、垂直各算一次，兩軸都要夠。</p>
 <p class='qk-pop-calc'>水平 ${num(fo[0], 1)} ÷ ${num(inputs.defect, 3)} × ${num(inputs.defect_px, 1)} = ${num(need[0], 2)} → 至少 ${num(needPx[0], 0)} px<br>
 垂直 ${num(fo[1], 1)} ÷ ${num(inputs.defect, 3)} × ${num(inputs.defect_px, 1)} = ${num(need[1], 2)} → 至少 ${num(needPx[1], 0)} px</p>
 <p>像素只能整數，算出來有小數就<b>無條件進位</b>（2448.3 要 2449 px）。</p>
@@ -95,13 +95,13 @@ function results(s, inputs) {
 <tr><td>對比低、要分辨形狀或種類</td><td>4 以上</td></tr></table>
 <p>等同先定物方取樣間距（${num(inputs.defect, 3)} ÷ ${num(inputs.defect_px, 1)} = ${num((inputs.defect / inputs.defect_px) * 1000, 1)} µm/px）再除出像素。自動選相機時挑兩軸都夠的最小代表感測器。</p>`) }));
   cards.push(card("3", "物方解析度", s.res.status,
-    line("每像素", "實際視野 ÷ 像素數（取較粗的軸）", `${num(ch.res * 1000, 1)} µm/px`) + line("最小瑕疵佔", "最小瑕疵 ÷ 物方解析度", `${num(s.res.defect_px, 2)} px`),
+    line("每像素", "實際視野 ÷ 像素數（取較粗的軸）", `${num(ch.res * 1000, 1)} µm/px`) + line("取樣特徵佔", "取樣特徵 ÷ 物方解析度", `${num(s.res.defect_px, 2)} px`),
     `需要至少 ${num(inputs.defect_px, 1)} px。物方解析度用步驟 5 選定鏡頭後的實際視野計算。`, { third: true, help: tip("物方解析度和步驟 2 有什麼不同？", `
 <p>同一條關係 <b>物方解析度 = 視野 ÷ 像素數</b>，方向相反：步驟 2 用「需要的視野」推像素來挑相機；這裡用<b>選完鏡頭後的實際視野</b>和<b>相機實際像素</b>回頭驗收。</p>
 <p class='qk-pop-calc'>水平 ${num(ch.real[0], 1)} ÷ ${num(px.px[0], 0)} = ${num((ch.real[0] / px.px[0]) * 1000, 1)} µm<br>
 垂直 ${num(ch.real[1], 1)} ÷ ${num(px.px[1], 0)} = ${num((ch.real[1] / px.px[1]) * 1000, 1)} µm → 取較粗的 ${num(ch.res * 1000, 1)} µm/px</p>
 <p><b>取較粗的軸</b>：瑕疵可能出現在任何方向，以比較差的那一軸為準。</p>
-<p><b>最小瑕疵 ÷ 物方解析度</b>＝瑕疵實際佔幾像素，要不小於你設定的 ${num(inputs.defect_px, 1)} px。</p>
+<p><b>取樣特徵 ÷ 物方解析度</b>＝特徵實際佔幾像素，要不小於你設定的 ${num(inputs.defect_px, 1)} px。</p>
 <p>兩者會不同的原因：市售焦距只能取短的（WD 固定時視野變大）、感測器長寬比和工件不同、相機像素比需求多。</p>`) }));
 
   const simpleReal = fb.simple_real;
@@ -226,12 +226,12 @@ ${expCheck}
   if (s.measure) {
     const me = s.measure;
     cards.push(card("+", "量測 10:1", me.status,
-      line("目標精度", "公差帶 (2 × 公差) ÷ 10", `${num(me.target * 1000, 1)} µm`) + line("物方解析度", "步驟 3", `${num(me.res * 1000, 1)} µm`) +
+      line("取樣目標", "公差帶 (2 × 公差) ÷ 10", `${num(me.target * 1000, 1)} µm`) + line("物方解析度", "步驟 3", `${num(me.res * 1000, 1)} µm`) +
       line("次像素後", "物方解析度 × 次像素可信 px", inputs.subpixel ? `${num(me.effective * 1000, 1)} µm` : "未使用"),
       "只靠次像素才達標時標注意，需用 GR&R 驗證。", { help: tip("10:1 法則是什麼？", `
 <p>以公差帶的 1/10 作為取樣目標，達標後仍需校正與驗證。公差 ±${num(inputs.tolerance, 4)} mm，公差帶 = 2 × 公差，再 ÷ 10。</p>
 <p class='qk-pop-calc'>2 × ${num(inputs.tolerance, 4)} ÷ 10 = ${num(me.target * 1000, 1)} µm；目前每像素 ${num(me.res * 1000, 1)} µm</p>
-<p><b>次像素</b>：邊緣擬合可以把找邊精度提高到 1/2～1/10 像素，但要看打光、邊緣品質與校正，「可信 px」請保守填。</p>
+<p><b>次像素</b>：使用相近條件下的工具規格或打樣資料。未知填 0，表示不採用次像素加成。</p>
 <p>只靠次像素才達標時，正式上線前要做 GR&R（重複性與再現性）驗證。</p>`) }));
   }
   if (s.line) {
@@ -246,6 +246,7 @@ ${expCheck}
   return summary + "<div class='qk-grid'>" + cards.join("") + "</div>";
 }
 
+import {lab} from "./precision.js";
 export function render(app) {
   const S = SS.page("quick", DEF);
   const out = h("div"), handoff = h("div");
@@ -263,7 +264,7 @@ export function render(app) {
   // 帶入實際型號選型
   function drawHandoff(inputs, s) {
     const ch = s.choose, tasks = Object.keys(TASKS);
-    const autoTask = inputs.line_scan ? LINE_TASK : inputs.tolerance ? "尺寸量測" : "表面刮傷";
+    const autoTask = inputs.line_scan ? LINE_TASK : SS.get("precision_plan")?.primary === "對位定位" ? "對位定位" : inputs.tolerance ? "尺寸量測" : "表面刮傷";
     if (!tasks.includes(S.task) || S._autoTask !== autoTask) { S.task = autoTask; S._autoTask = autoTask; }
     const dists = [...new Set([inputs.wd, ch.wd])];
     if (!dists.includes(S.dist)) S.dist = dists[0];
@@ -303,7 +304,12 @@ export function render(app) {
       extra, dyn);
   }
 
-  const F = makeForm(S, update);
+  const F = makeForm(S, (key)=>{
+    if (["defect","dpx","measure","tol","sub"].includes(key) && SS.has("precision_plan")){
+      SS.del("precision_plan"); app.querySelector(".precision-note")?.remove();
+    }
+    update();
+  });
   const custom = h("div"), measureBox = h("div");
   const drawCustom = () => custom.replaceChildren(S.sensor === "自訂" ? h("div.fcols.n3", {}, F.int("ph", "水平像素", { min: 1, max: 20000 }), F.int("pv", "垂直像素", { min: 1, max: 20000 }), F.num("pitch", "像素 µm", { min: 0.5, max: 20 })) : "");
   const drawMeasure = () => measureBox.replaceChildren(S.measure ? cols(F.num("tol", "公差 ± mm", { min: 0.0001, max: 100, fmt: "%.4f" }), F.num("sub", "次像素可信 px", { min: 0, max: 1, step: 0.05, help: "0 表示不使用次像素" })) : "");
@@ -314,10 +320,10 @@ export function render(app) {
   drawCustom(); drawMeasure();
   const grp = (t) => h("div.qk-group", {}, t);
   const inputs = h("div.qk-inputs", {},
-    grp("1 · 工件與瑕疵"),
+    grp("1 · 工件與取樣"),
     cols(F.num("w", "工件寬 mm", { min: 0.1, max: 5000 }), F.num("h", "工件高 mm", { min: 0.1, max: 5000 })),
-    cols(F.num("pos", "定位誤差 ± mm", { min: 0, max: 500 }), F.num("margin", "視野餘量 %", { min: 0, max: 100 })),
-    cols(F.num("defect", "最小瑕疵 mm", { min: 0.001, max: 100, fmt: "%.3f" }), F.num("dpx", "瑕疵佔幾像素", { min: 1, max: 10, step: 0.5, help: "對比高約 2、一般 3、對比低 4" })),
+    cols(F.num("pos", "來料偏移 ± mm", { min: 0, max: 500 }), F.num("margin", "視野餘量 %", { min: 0, max: 100 })),
+    cols(F.num("defect", "取樣特徵 mm", { min: 0.001, max: 100, fmt: "%.3f" }), F.num("dpx", "特徵佔幾像素", { min: 1, max: 10, step: 0.5, help: "對比高約 2、一般 3、對比低 4" })),
     grp("2 · 相機與鏡頭"), sensor, custom,
     cols(F.num("wd", "工作距離 WD mm", { min: 10, max: 5000 }), F.select("f", "市售焦距", ["自動（依完整式）", ...FOCALS], { fmt: (x) => (typeof x === "string" ? x : `${x} mm`) })),
     F.toggle("adjust", "選定焦距後移動 WD，讓視野足夠", { help: "市售焦距不連續，焦距取短一點後視野會變大。開啟時將最低 WD 向上取到 0.1 mm。" }),
@@ -336,5 +342,11 @@ export function render(app) {
   update();
   app.replaceChildren(...pageHeader("案件評估 › 實務速算", "實務速算",
     "不查型錄、不看鏡頭表，只用數字把 2D 面掃案件從需求算到節拍。輸入左邊 6 組條件，右邊 10 個步驟即時更新；焦距同時列出簡化版與完整版；公式旁的 ? 圖示點開有說明。"),
+  h("details",{},h("summary",{},"檢測類型與複合評估　·　尺寸量測 / 瑕疵檢測 / 對位定位"),lab("quick",entry=>{
+    Object.assign(S,{defect:entry.span,dpx:entry.count,measure:!!entry.tol,sub:0,tol:entry.tol||S.tol});
+    SS.set("precision_plan",entry);
+    render(app);
+  })),
+  ...(SS.get("precision_plan")?[h("div.note.precision-note",{style:"white-space:pre-line"},"已套用取樣快照。下方使用等效特徵，單軸示例不取代實際視野。修改需求後請重新套用。\n"+SS.get("precision_plan").summary)]:[]),
   h("div.qk-layout", {}, inputs, h("div", {}, out, h("p.muted", {}, "代表感測器與市售焦距只用來試算，實際型號請到方案評估或選型引導比對。"), handoff)));
 }

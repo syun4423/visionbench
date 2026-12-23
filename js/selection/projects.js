@@ -155,6 +155,11 @@ export function report(c, internal = false) {
     @media screen and (max-width:640px){.pair{grid-template-columns:1fr}}
     </style>${ZOOM_HTML}</head><body><header>VisionBench　／　${mode}　 ·　${ymd()}
     <h1>${escH(q.name)}</h1>${escH(q.customer)}　·　${escH(q.task)}　·　${escH(r.route)}</header>`];
+  if (internal && c.sampling_plan) parts.push("<h2>取樣初評快照 · 獨立試算</h2><p>"+escH(c.sampling_plan)+"</p>");
+  if (internal && Array.isArray(c.validation) && c.validation.length) {
+    parts.push("<h2>精度驗證 · 僅列本批</h2>");
+    for (const entry of c.validation) parts.push("<p>"+["day","type","batch","condition","criteria","summary","verdict"].map(k=>escH(entry[k])).join("<br>")+"</p>");
+  }
   if (q.other_tasks?.length) parts.push("<p>另需獨立驗證，不含於本案初篩　" + escH(q.other_tasks.join("、")) + "</p>");
   if (c.provided && Object.keys(c.provided).length) {
     parts.push("<h2>客戶自備配件（不計入採購數量與報價）</h2>");
