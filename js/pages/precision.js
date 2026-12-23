@@ -18,5 +18,5 @@ export function lab(mode, emit) {
 }
 export function render(app){
   app.replaceChildren(...pageHeader("學習中心 › 檢測精度與評估","檢測精度與評估",
-    "從客戶圖面決定取樣，再用實測讀值驗證。此處為練習區，正式數據請到專案管理的測試紀錄。"),lab("learn"));
+    "先看懂「準」和「穩」的差別，再選一種檢測試算。這裡可以放心練習，正式數據請存到「專案管理 → 測試紀錄」。"),lab("learn"));
 }

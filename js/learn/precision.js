@@ -156,9 +156,10 @@ const fields={
   ref:["獨立參考值 · mm","標準件、量具或配方目標"],testLimit:["允許誤差 ± mm","客戶規定的單筆上限"],
   missLimit:["漏檢率上限 %","客戶允收標準"],rejectLimit:["誤判率上限 %","客戶允收標準"]
 };
-function controls(v,keys){
+function controls(v,keys,labels={}){
   return '<div class="fields">'+keys.split(' ').map(k=>{
-    const [name,hint,min,max,step]=fields[k],range=min!=null;
+    const [name,hint]=labels[k]||fields[k];
+    const [,,min,max,step]=fields[k],range=min!=null;
     return `<label><span>${name}${range?'<output data-val="'+k+'">'+fmt(v[k])+'</output>':''}</span><input data-k="${k}" aria-label="${name}" type="${range?'range':'number'}" value="${esc(v[k])}" step="${step??'any'}" ${range?'min="'+min+'" max="'+max+'"':''}><small>${hint}</small></label>`;
   }).join("")+'</div>';
 }
@@ -171,14 +172,219 @@ const helps=[
 ];
 const sources=fold("參數來源與選型限制",`<div class="stack"><p>客戶規格欄依圖面或驗收書填寫。預填案例供練習。10:1 是本站尺寸取樣規則，與量測誤差要求分開。單點四捨五入最多差半格，兩點相減取整最多差一格，不能代替演算法誤差。未知時請比較多組假設。</p>
 <p><a target="_blank" rel="noopener" href="https://www.keyence.com/products/vision/applications/vision-measurement-for-dimension-inspection.jsp">KEYENCE 尺寸選型</a> 的單側 5 px 範例在對稱公差時相當於全寬 10 px。<a target="_blank" rel="noopener" href="https://www.baslerweb.com/zh-tw/learning/deep-learning-cameras/">Basler 瑕疵取樣</a> 說明 2～3 與 5～10 px 的情境。對位沒有通用固定倍率，先用客戶容差減去其他誤差。</p></div>`);
-function intro(v){
-  const cards=[["解析度","同方向 FOV ÷ 有效像素數，單位 mm/px。"],["取樣條件","選定要讓特徵跨幾格，或公差分幾等份。"],["產品公差","圖面允許的產品範圍。"],["精度需求","客戶規定的量測或落點允許誤差。"],["準確度","比對獨立參考值，看量得準不準。"],["重複精度","同一條件重複測，看讀值分散程度。"],["單次誤差","每次讀值減參考值，正值表示偏大。"]];
-  return `<div class="card stack"><div class="actions">${badge("互動示意")}<h3>量得穩，也可能一直偏右</h3></div>
-  <div class="quad">${["準且穩","偏但穩","平均接近、分散","偏且分散"].map((t,i)=>`<div class="tile">${plot("0 0 130 112",target(56,56,i%2?31:0,i>1?32:6),t)}<center>${t}</center></div>`).join('')}</div>
-  <div class="pair"><div class="stack">${controls(v,"bias scatter")}<small>十字中心為真值，外圈半徑 0.3 mm。橘點為模擬讀值。點圖可放大，Esc 關閉。</small></div><div data-out></div></div></div>
-  <div class="grid">${cards.map(([t,d])=>`<div class="tile"><b>${t}</b><p>${d}</p></div>`).join('')}</div>`;
+// Learning copy is deliberately separate from the calculator and saved report labels.
+const plainFields = {
+  fov:["照片拍多寬？（mm）","工件和左右留白都算進去。"],
+  camera:["照片橫向幾格？（px）","看相機輸出的圖片寬度。"],
+  nominal:["圖面尺寸（mm）","圖面寫 10 ± 2，這裡填 10。"],
+  tol:["工件可大或小多少？（mm）","圖面寫 ±2，這裡填 2。"],
+  limit:["相機允許量錯多少？（mm）","客戶要求 ±0.2，就填 0.2。"],
+  flaw:["要看見多細的刮傷？（mm）","看樣品最窄處，或查檢驗標準。"],
+  coverage:["刮傷至少要佔幾格？（px）","這是選相機時自己訂的目標。"],
+  allowed:["對好後最多能偏幾 mm？","看客戶規格，±2 就填 2。"],
+  locator:["假設相機找偏幾格？（px）","有試拍資料就用實測值。"],
+  calibration:["座標換算誤差（mm）","看校正報告。"],
+  stage:["平台移動誤差（mm）","查平台的定位規格。"],
+  fixture:["治具放置誤差（mm）","看治具圖面或重放測試。"],
+  angle:["還差幾度？（°）","填平台轉完後可能剩下的角度。"],
+  arm:["離旋轉中心多遠？（mm）","量到要對準的孔或邊緣。"],
+  bias:["整組偏多少（mm）","往右拉，整組量測值一起變大。"],
+  scatter:["橘點散多開（mm）","往右拉，橘點散得更開。"],
+  contrast:["明暗差","越小，刮傷越接近底色。"],blur:["模糊程度","往右拉，邊緣越模糊。"],
+  noise:["雜訊","往右拉，底色的雜點變多。"],offset:["左右移動（px）","看刮傷落在不同格子時的樣子。"],
+  ref:["工件實際寬度（mm）","填品保量具確認的尺寸。"],
+  testLimit:["每次最多可差幾 mm？","客戶寫 ±0.2，就填 0.2。"],
+  missLimit:["最多可漏掉幾 % 的不良品？","填客戶的漏檢率上限。"],
+  rejectLimit:["最多可錯退幾 % 的良品？","填客戶的誤判率上限。"]
+};
+function practice(v,keys){
+  const labels={...plainFields};
+  if(v.kind===2){
+    labels.ref=["要對準的位置（mm）","填機台設定的目標座標。"];
+    labels.testLimit=["最後最多能偏幾 mm？","填客戶對這個方向的要求。"];
+  }
+  return controls(v,keys,labels);
 }
+
+function intro(v){
+  const facts=[
+    ["公差","工件做多大才合格？","圖面寫 10 ± 2 mm，工件寬度在 8～12 mm 之間就符合尺寸要求。"],
+    ["精度需求","相機最多能量錯多少？","客戶要求 ±0.2 mm。工件實際寬 10 mm，相機就要量在 9.8～10.2 mm 之間。"],
+    ["解析度","照片裡一格有多大？","照片橫向拍到 100 mm，共 1,000 格，所以一格代表 0.1 mm。"],
+    ["取樣條件","想用幾格看清楚細節？","希望刮傷至少佔 3 格，就拿這個條件去挑相機。"],
+    ["單次誤差","這一次差多少？","用相機讀值減掉量具確認的尺寸。10.10 − 10.00 = +0.10 mm，這次多量了 0.10 mm。"]
+  ];
+  return `<div class="card stack">
+    <h3>每次都量到差不多的數字，就代表量得準嗎？</h3>
+    <p>品保確認工件寬 <b>10.00 mm</b>。相機連拍三次，量到 10.09、10.10、10.11 mm。</p>
+    <div class="fields">
+      ${metric("準確度　量得準嗎？","平均多量 0.10 mm","三次平均 10.10 mm，工件實際只有 10.00 mm。")}
+      ${metric("重複精度　量得穩嗎？","三次只差 0.02 mm","最大值 10.11 減最小值 10.09。數字很接近，卻都量大了。")}
+    </div>
+    <h4>看靶心就能分清楚</h4>
+    <p>靶心代表正確位置，橘點代表每次的結果。看它們離中心多遠，再看它們靠得多近。</p>
+    <div class="quad">${["又準又穩","很穩，但偏右","平均在中心，跳動大","偏右，跳動也大"].map((t,i)=>`<div class="tile">${plot("0 0 130 112",target(56,56,i%2?31:0,i>1?32:6),t)}<center>${t}</center></div>`).join('')}</div>
+    <div class="pair"><div class="stack"><b>試試看</b><p>先把整組偏移調到 0，再把橘點拉開。看看哪個動作影響準確度，哪個影響重複精度。</p>${practice(v,"bias scatter")}<small>外圈半徑 0.3 mm。點圖放大，按 Esc 關閉。</small></div><div data-out></div></div>
+  </div>
+  <h3>接案時，先分清這幾個問題</h3>
+  <div class="grid">${facts.map(([t,q,a])=>`<div class="tile"><small>${t}</small><b>${q}</b><p>${a}</p></div>`).join("")}</div>`;
+}
+
+const questions=[
+  "工件能差多少？相機又能量錯多少？",
+  "這條刮傷在照片裡佔幾格？",
+  "平台移動後，工件會偏離目標多少？"
+];
+const contexts=[
+  "圖面規定工件可以做多大。相機可以量錯多少，要另外跟客戶確認。",
+  "先看刮傷有多寬，再看相機把它拍成幾格。這裡一格就是一個像素（px）。",
+  "相機先找出工件在哪裡，平台再把它移到目標位置。這裡只看左右方向，先用假設值試算。"
+];
+function lesson(v,i){
+  const input=i===2?
+    practice(v,"allowed locator")+practice(v,"calibration stage fixture")+
+    fold("工件還會旋轉嗎？",`<p>中心對準了，遠處的孔仍可能偏掉。填入剩下的角度和距離，試算這個孔最多會偏多少。兩欄都填 0 就先略過。</p>${practice(v,"angle arm")}`):
+    practice(v,rowKeys[i]);
+  const hint=[
+    '這兩個「±」分別看圖面和驗收要求。欄位只填數字。',
+    '只看有沒有刮傷，可先試 3 格。要用 AI 分辨刮傷和纖維，可先試 5～10 格，以模型實際看到的圖片為準。',
+    '先假設相機找偏 1 格，再把它改成 3 格，看結果差多少。下面三筆是另外預留的誤差，來源相同的誤差只算一次。'
+  ][i];
+  return `<div class="card stack">
+    <h3>${questions[i]}</h3><p>${contexts[i]}</p>
+    <div class="actions">${badge("第 1 步")}<b>${["看圖面和客戶要求","決定要看多小的瑕疵","填入客戶要求和可能的誤差"][i]}</b></div>
+    <small>${hint}</small>${input}
+    <div class="actions list">${badge("第 2 步")}<b>看看你的相機一格能拍多寬</b></div>
+    ${practice(v,"fov camera")}
+    <div data-out aria-live="polite"></div>
+    ${i===1?'<div class="list stack"><b>試試看，格數夠了就一定看得見嗎？</b><p>把明暗差拉到 0，看上方的刮傷還找不找得到。調整這些滑桿只會改變模擬照片。</p>'+practice(v,"contrast blur noise offset")+'</div>':''}
+  </div>${fold("這些數字從哪裡來？",[
+    '工件尺寸和公差看圖面。量測誤差看客戶驗收要求。<a target="_blank" rel="noopener" href="https://www.keyence.com/products/vision/applications/vision-measurement-for-dimension-inspection.jsp">KEYENCE 的尺寸選型例子</a>在上、下兩邊各留 5 格，合起來是 10 格。',
+    '寬度由客戶指定或從樣品量得。<a target="_blank" rel="noopener" href="https://www.baslerweb.com/zh-tw/learning/deep-learning-cameras/">Basler 的選型說明</a>建議只看有無先試 2～3 格，AI 分類先試 5～10 格。最後要用實際打光和樣品確認。',
+    '預填值都是試算用的假設。若客戶規定的是離中心的距離，要把左右和前後的偏差各自平方、相加再開根號。別忘了實際移動後，用另一套量具查落點。'
+  ][i])}`;
+}
+
+function lessonResult(v,{best:a,need,r}){
+  const i=a.key, enough=a.target>0&&close(r,a.target);
+  const steps=[`每格代表多少？　拍到的寬度 ÷ 橫向格數 = ${fmt(v.fov)} ÷ ${v.camera} ≈ ${fmt(r)} mm/px。`];
+  let title,desc,tip;
+  if(i===0){
+    const low=fmt(v.nominal-v.tol),high=fmt(v.nominal+v.tol);
+    title=`工件寬度在 ${low}～${high} mm 之間就符合圖面。`;
+    desc=`假設量具確認這一件剛好是 ${fmt(v.nominal)} mm，相機就要量在 ${fmt(v.nominal-v.limit)}～${fmt(v.nominal+v.limit)} mm 之間，才能符合 ±${fmt(v.limit)} mm 的量測要求。`;
+    steps.push(`全公差帶是工件最大和最小尺寸之差。這裡是 ${high} − ${low} = ${fmt(a.span)} mm。`,
+      `10:1 的做法是把這段分成 10 格。先按一格一個像素，${fmt(a.span)} ÷ 10 = ${fmt(a.target)} mm/px。`);
+    tip="試著只改「相機允許量錯多少」。相機讀值的合格範圍會變，10:1 算出的像素需求會保持一樣。要確認真的量得準，請用已知尺寸的工件試拍。";
+  }else if(i===1){
+    title=`刮傷在照片裡約佔 ${fmt(v.flaw/r)} 格，目標是至少 ${fmt(v.coverage)} 格。`;
+    desc=enough?"格數夠了。接著要試拍，確認刮傷和底色分得開。":"刮傷佔的格數太少。試著增加照片的橫向像素，或縮小拍攝範圍。";
+    steps.push(`刮傷寬度 ÷ 每格寬度 = ${fmt(v.flaw)} ÷ ${fmt(r)} ≈ ${fmt(v.flaw/r)} 格。`,
+      `每格最多能有多寬？　${fmt(v.flaw)} mm ÷ ${fmt(v.coverage)} 格 ≈ ${fmt(a.target)} mm/px。`);
+    tip="最少要佔幾格是你訂的目標。修改目標不會讓照片變清楚，也不代表量測結果會跳動這麼多格。";
+  }else{
+    const other=v.calibration+v.stage+v.fixture+a.rot;
+    const image=v.locator*r;
+    title=`假設誤差都往同一邊偏，合計最多偏 ${fmt(a.total)} mm。`;
+    desc=`相機找偏 ${fmt(v.locator)} 格，換算成 ${fmt(image)} mm。其他誤差合計 ${fmt(other)} mm。客戶允許偏 ${fmt(v.allowed)} mm，${enough?'依這組假設，還剩 '+fmt(Math.max(0,v.allowed-a.total))+' mm 的空間。':'依這組假設，超出了 '+fmt(Math.max(0,a.total-v.allowed))+' mm。'}`;
+    steps.push(`找位誤差 = 假設偏移格數 × 每格寬度 = ${fmt(v.locator)} × ${fmt(r)} ≈ ${fmt(image)} mm。`);
+    if(v.arm||v.angle)steps.push(`旋轉使孔位移動的距離 = 2 × 距離 × sin(角度 ÷ 2) = 2 × ${fmt(v.arm)} × sin(${fmt(v.angle)}° ÷ 2) ≈ ${fmt(a.rot)} mm。`);
+    steps.push(`校正、平台、治具、旋轉加起來 = ${fmt(v.calibration)} + ${fmt(v.stage)} + ${fmt(v.fixture)} + ${fmt(a.rot)} ≈ ${fmt(other)} mm。`);
+    if(need)steps.push(`留給相機的誤差 = ${fmt(v.allowed)} − ${fmt(other)} ≈ ${fmt(a.span)} mm。除以假設偏移的 ${fmt(v.locator)} 格，每格最多約 ${fmt(a.target)} mm。`,
+      `用目前的相機，最多能找偏 ${fmt(a.span)} ÷ ${fmt(r)} ≈ ${fmt(a.span/r)} 格。`);
+    tip=need?"這項試算只看左右偏移。要驗收整機，請每次重新上料、拍照、移動，再用另一套量具量工件停在哪裡。":"就算相機完全找對，其他誤差也已用完客戶允許的範圍。請先檢查校正、平台、治具與旋轉。";
+  }
+  if(need)steps.push(`最少需要幾格？　視野 ÷ 每格允許的最大寬度 = ${fmt(v.fov)} ÷ ${fmt(a.target)}，有小數就進一格，至少要 ${need} px。計算時保留原數值。`);
+  const status=i===2?(enough?"假設下符合":"假設下超出"):(enough?"取樣格數足夠":"取樣格數不足");
+  return `<div class="list stack">
+    <div class="actions">${badge("第 3 步")}<b>看結果</b>${badge(status,enough?"pass":"fail")}${badge("待實測","wait")}</div>
+    <div><h4>${title}</h4><p>${desc}</p></div>
+    <div class="grid">
+      ${metric("目前每格代表",fmt(r)+" mm/px",fmt(v.fov)+" mm ÷ "+v.camera+" px")}
+      ${metric("每格最多可代表",need?fmt(a.target)+" mm/px":"沒有剩餘空間",["全公差帶 ÷ 10","刮傷寬度 ÷ 目標格數","留給相機的誤差 ÷ 假設偏移格數"][i])}
+      ${metric("橫向至少需要",need?need+" px":"先減少其他誤差",need?"目前有 "+v.camera+" px":"增加像素也無法解決")}
+    </div>
+    ${i===0?'<p>目前有 '+v.camera+' 格，'+(enough?'已達到':'還沒達到')+' 10:1 要求的 '+need+' 格。這一步只檢查像素夠不夠。</p>':''}
+    ${fold("這些數字怎麼算？",'<ol>'+steps.map(t=>'<li>'+t+'</li>').join('')+'</ol>')}
+    ${visual(v,a,r)}
+    <p>${tip}</p>
+  </div>`;
+}
+
+function practiceCheck(v){
+  const quality=v.kind===1;
+  const ask=[
+    "同一件工件連拍幾次，有哪一次量錯太多？",
+    "有瑕疵的工件漏了幾件？良品又錯退了幾件？",
+    "平台移動後，每次都停在客戶允許的範圍內嗎？"
+  ];
+  const hint=[
+    "用量具確認寬度，再固定工件連拍。每次都量同一個位置。接近公差上、下限的工件也要各測一批。",
+    "貼上兩欄資料。左欄填品保確認的結果，右欄填程式的判定。良品填 OK，不良品填 NG。要量刮傷寬度，請選「尺寸量測」。",
+    "每次重新上料、拍照、移動後，用另一套量具確認最後的位置。一次只看一個方向，左右和前後分開測。"
+  ];
+  return `<div class="card stack">
+    ${group(names,[v.kind],"kind")}
+    <div><h3>${ask[v.kind]}</h3><p>${hint[v.kind]}</p></div>
+    ${practice(v,quality?"missLimit rejectLimit":"ref testLimit")}
+    <label>${quality?"貼上品保和程式的結果，每列一件":"貼上同一批的讀值（mm），每列一筆"}
+      <textarea data-k="raw" maxlength="120000" placeholder="${quality?'OK&#9;OK&#10;NG&#9;NG':'可直接從 Excel 複製，請略過欄名'}">${esc(v.raw)}</textarea>
+    </label>
+    <div class="actions"><button class="strong" data-action="example">載入練習資料</button><button data-action="clear">清空讀值</button><small>練習不會存進正式專案。</small></div>
+    <div data-out aria-live="polite"></div>
+  </div>`;
+}
+
+function explainTest(v,a){
+  const status=badge(a.ok===null?"還缺樣品":a.ok?"這批符合要求":"這批不符合要求",a.ok===null?"wait":a.ok?"pass":"fail");
+  if(v.kind===1){
+    const {good,bad,miss,reject}=a;
+    const detected=bad-miss;
+    const missing=(!good||!bad)?`還缺${good?"不良品":"良品"}，這批只能評估一種錯誤。`:"";
+    return `<div class="list stack">
+      <div class="actions">${status}<b>共檢查 ${a.n} 件</b></div>
+      <div class="fields">
+        ${metric("不良品被當成良品",bad?"漏掉 "+miss+" 件":"缺不良品",bad?"共 "+bad+" 件不良品，抓到 "+detected+" 件。":"請加入品保標成 NG 的樣品。")}
+        ${metric("良品被當成不良品",good?"錯退 "+reject+" 件":"缺良品",good?"共 "+good+" 件良品，放行 "+(good-reject)+" 件。":"請加入品保標成 OK 的樣品。")}
+      </div>
+      <div class="grid">
+        ${metric("檢出率",rate(detected,bad),bad?detected+" ÷ "+bad:"無法計算")}
+        ${metric("漏檢率",rate(miss,bad),bad?miss+" ÷ "+bad+"，上限 "+v.missLimit+"%":"無法計算")}
+        ${metric("誤判率",rate(reject,good),good?reject+" ÷ "+good+"，上限 "+v.rejectLimit+"%":"無法計算")}
+      </div>
+      <div style="display:flex;gap:2px;height:16px">${[good-reject,reject,detected,miss].map((n,i)=>`<div style="flex:${n};background:${i%2?'#ce6338':'var(--hi)'}"></div>`).join('')}</div>
+      <small>從左往右依序是良品和不良品，橘色部分是判錯的件數。</small>
+      <p>${missing}漏檢率只看不良品，誤判率只看良品。把各自的比例乘 100 就是百分比。</p>
+    </div>`;
+  }
+  const {xs,avg,min,max,bias,worst,span,sd}=a;
+  const mismatch=xs.findIndex(x=>!close(Math.abs(x-v.ref),v.testLimit));
+  const low=fmt(v.ref-v.testLimit),high=fmt(v.ref+v.testLimit);
+  const msg=mismatch<0?`這 ${a.n} 筆都在 ${low}～${high} mm 內。`:
+    `第 ${mismatch+1} 筆是 ${fmt(xs[mismatch])} mm，超出 ${low}～${high} mm 的範圍。`;
+  const meaning=v.kind===0?"量具確認的寬度":"要對準的位置";
+  const total=xs.reduce((sum,x)=>sum+x,0);
+  return `<div class="list stack">
+    <div class="actions">${status}<b>${msg}</b></div>
+    <p>逐筆跟${meaning} ${fmt(v.ref)} mm 比較。只要有一筆差超過 ${fmt(v.testLimit)} mm，這批就不通過。</p>
+    <div class="fields">
+      ${metric("最遠差多少？",fmt(worst)+" mm","所有讀值中，離參考值最遠的一筆。")}
+      ${metric("讀值跳動多少？",fmt(span)+" mm",fmt(max)+" − "+fmt(min)+"，這段距離叫全距。")}
+      ${metric("平均偏差",fmt(bias)+" mm","平均 "+fmt(avg)+" 減掉參考值 "+fmt(v.ref)+"。")}
+    </div>
+    ${histogram(a,v.ref,v.testLimit)}
+    <small>中線是${meaning}，兩條橘線是允許範圍。長條越高，落在該區間的次數越多。</small>
+    ${fold("想看標準差和 ±3σ？",`<div class="stack">
+      <p>先看讀值有多集中。相同條件下測得越穩，標準差通常越小。</p>
+      <div class="fields">${metric("樣本標準差 s",fmt(sd)+" mm")}${metric("平均值 ± 3s",fmt(avg)+" ± "+fmt(3*sd)+" mm")}</div>
+      <p>把 ${a.n} 筆讀值加起來再除以筆數，平均是 ${fmt(total)} ÷ ${a.n} ≈ ${fmt(avg)} mm。</p>
+      <p>每筆減平均再平方，全部相加得到 ${fmt(sd**2*(a.n-1))} mm²。除以筆數減一，再開根號，得到 s = √(${fmt(sd**2*(a.n-1))} ÷ ${a.n-1}) ≈ ${fmt(sd)} mm。</p>
+      <p>用這批的 s 估計長期的 σ。若客戶約定看 ±3σ，就把 s 乘 3，當作平均值兩邊各自的估計範圍。這無法保證每一筆都落在裡面。</p></div>`)}
+  </div>`;
+}
+
 function showPlan(v,p,quick){
+  if(!quick)return lessonResult(v,p);
   const {best,need,r,rows}=p;
   const limiting=rows.filter(a=>a.target===best.target).map(a=>names[a.key]).join('、');
   return `<div class="stack">
@@ -188,24 +394,25 @@ function showPlan(v,p,quick){
   ${rows.map(a=>`<div class="list stack"><div class="actions"><h4>${names[a.key]}</h4>
     ${close(r,a.target)&&a.target>0?badge("計算符合","pass"):badge("不符合","fail")}${badge("待實測","wait")}</div>
     <p>${a.formula}</p><p>${a.note}</p>
-    ${quick?'':visual(v,a,r)}</div>`).join('')}
+    </div>`).join('')}
   <small>計算狀態只比對所填條件。已知偏差、重複性、誤判與漏檢需分別驗證。</small>
   ${quick&&need?'<div class="actions"><button class="strong" data-action="apply">套用最嚴格條件至下方速算</button><small>下方保留工件、視野與相機設定，改用等效取樣特徵及 10:1 開關，依實際兩軸重新計算。</small></div>':''}
   </div>`;
 }
 function visual(v,a,r){
   if(a.key===0){
-    const shift=Math.min(139,v.limit/v.tol*140);
+
     return plot("0 0 400 92",`<rect x="60" y="28" width="280" height="30" fill="currentColor" opacity=".13"/>
     ${Array.from({length:11},(_,i)=>`<path d="M${60+28*i} 25v36" stroke="currentColor"/>`).join('')}
-    <path stroke="#d57139" stroke-width="6" d="M${200-shift} 43 h${2*shift}"/>
-    <g fill="currentColor" font-size="12" text-anchor="middle"><text x="60" y="78">${fmt(v.nominal-v.tol)}</text><text x="340" y="78">${fmt(v.nominal+v.tol)}</text><text x="200" y="15">全公差帶 · 十等分</text><text x="200" y="78">${fmt(v.nominal)} mm</text></g>`,"公差帶")+'<small>橘線以標稱值為中心示意量測允差，超過公差帶時截短。它不會改變圖面上下限。</small>';
+
+    <g fill="currentColor" font-size="12" text-anchor="middle"><text x="60" y="78">${fmt(v.nominal-v.tol)}</text><text x="340" y="78">${fmt(v.nominal+v.tol)}</text><text x="200" y="15">把工件合格的範圍分成 10 格</text><text x="200" y="78">${fmt(v.nominal)} mm</text></g>`,"公差帶")+'<small>左邊是工件最小尺寸，右邊是最大尺寸。中間每格占整段的十分之一。</small>';
   }
-  if(a.key===1) return defectPlot(v,r)+'<small>31 × 11 px 合成局部影像。調整有效像素、光源對比或模糊程度，觀察斜刮傷。取樣門檻只改選型條件。</small>';
+  if(a.key===1) return defectPlot(v,r)+'<small>放大的模擬照片，每個方格代表一個像素。中間較暗的斜線是刮傷。</small>';
   const scale=52/Math.max(v.allowed,a.total),dx=scale*a.total;
-  return plot("0 0 340 136",`<g transform="translate(130 68)" fill="none" stroke="currentColor"><circle r="${scale*v.allowed}" stroke-dasharray="3 2"/><path d="M-84 0H120M0 -62V62"/><g transform="translate(${dx} 0) rotate(${v.angle})" stroke="#d57139" stroke-width="2"><rect x="-29" y="-18" width="58" height="36" rx="4"/><path d="M-7 0H7M0 -7V7"/></g></g><text x="222" y="45" fill="currentColor" font-size="11">偏移上限示意</text>`,"對位靶心")+`<small>橘色工件沿 X 軸示意最壞偏移，虛線半徑為單軸容許值。旋轉項 ${fmt(a.rot)} mm。補正後請用獨立量具檢查實際落點。</small>`;
+  return plot("0 0 340 136",`<g transform="translate(130 68)" fill="none" stroke="currentColor"><circle r="${scale*v.allowed}" stroke-dasharray="3 2"/><path d="M-84 0H120M0 -62V62"/><g transform="translate(${dx} 0) rotate(${v.angle})" stroke="#d57139" stroke-width="2"><rect x="-29" y="-18" width="58" height="36" rx="4"/><path d="M-7 0H7M0 -7V7"/></g></g><text x="222" y="45" fill="currentColor" font-size="11">向右偏的例子</text>`,"對位靶心")+`<small>大十字是目標，虛線圈代表客戶容許的距離。看橘色十字有沒有超出虛線圈。</small>`;
 }
 function planning(v,tasks,quick){
+  if(!quick)return lesson(v,tasks[0]);
   return `<div class="stack card">
   ${quick?'<div class="actions">'+badge('可複選')+'<b>依任務計算取樣需求</b></div>'+group(names,tasks,'task'):''}
   <div class="actions">${badge("客戶規格")}<small>預設案例可改，水平、垂直分別評估</small></div>
@@ -217,6 +424,7 @@ function planning(v,tasks,quick){
 }
 
 function validation(v,live){
+  if(!live)return practiceCheck(v);
   const quality=v.kind===1;
   const txt=(key,title)=>`<label>${title}<input type="text" maxlength="160" data-k="${key}" value="${esc(v[key])}"></label>`;
   return `<div class="card stack">
@@ -231,6 +439,7 @@ function validation(v,live){
 }
 const rate=(k,n)=>n?fmt(k/n*100)+"%":"無樣本";
 function testResult(v,a,live) {
+  if(!live)return {html:explainTest(v,a)};
   const isOK=a.ok===true, verdict=a.ok===null?"待實測 · 缺樣本":isOK?(live?"實測通過 · 僅本批":"本批符合"):"不符合";
   const status=badge((live?'':'練習判讀 · ')+verdict,a.ok===null?'wait':isOK?'pass':'fail');
   let metrics,body,summary,criteria;
@@ -265,8 +474,13 @@ export function mount(root,mode,emit) {
     persist();
     const out=panel.querySelector('[data-out]');
     pending=null;
+    const openDetails=[...out.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent);
     try{
       if(live||(!quick&&v.tab===4)){
+        if(!live&&!v.raw.trim()){
+          out.innerHTML='<p class="tile">還沒有資料？按「載入練習資料」，就能看一個完整例子。</p>';
+          return;
+        }
         const a=analyze(v),result=testResult(v,a,live);
         out.innerHTML=result.html;
         pending=result.entry;
@@ -286,6 +500,7 @@ export function mount(root,mode,emit) {
     }catch(err){
       out.innerHTML=`<p class="tile" role="status">${esc(err.message)}</p>`;
     }
+    for(const d of out.querySelectorAll('details')) d.open=openDetails.includes(d.querySelector('summary').textContent);
     panel.querySelectorAll('output').forEach(o=>o.value=fmt(v[o.dataset.val]));
   }
   function render(){
@@ -309,12 +524,14 @@ export function mount(root,mode,emit) {
     if(tab!=null)v.tab=+tab;
     if(task!=null)v.tasks=v.tasks.includes(+task)?v.tasks.filter(n=>n!==+task):[...v.tasks,+task].sort();
     if(kind!=null&&+kind!==v.kind){
-      if(v.raw.trim()&&!confirm("切換任務會清除尚未加入紀錄的讀值，繼續嗎？"))return;
-      v.kind=+kind;v.raw="";v.ref=v.kind===2?100:v.nominal;v.testLimit=v.kind===2?v.allowed:v.limit;
+      if(v.raw.trim()&&!confirm(live?"切換任務會清除尚未加入紀錄的讀值，繼續嗎？":"切換練習會清空目前的讀值，繼續嗎？"))return;
+      v.kind=+kind;v.raw="";v.ref=v.kind===2?100:live?v.nominal:10;v.testLimit=v.kind===2?v.allowed:v.limit;
     }
     if(action==="clear")v.raw="";
     if(action==="example"&&!live){
-      v.raw=v.kind===1?"OK\tOK\nNG\tNG\nNG\tOK\nOK\tOK":[-.02,.03,.01,.02,0,-.01,.03,.04,.01].map(n=>fmt(v.ref+n)).join("\n");
+      if(v.raw.trim()&&!confirm("要用範例取代目前的練習資料嗎？"))return;
+      if(v.kind!==1&&!Number.isFinite(v.ref)) v.ref=v.kind===2?100:10;
+      v.raw=v.kind===1?"OK\tOK\nNG\tNG\nNG\tOK\nOK\tOK":(v.kind===0?[.09,.1,.11]:[-.02,.03,.01,.02,0,-.01,.03,.04,.01]).map(n=>fmt(v.ref+n)).join("\n");
     }
     if(action==="save"||action==="apply"){
       if(!pending)return;
