@@ -106,12 +106,15 @@ function formulaTool(f, prefill) {
   const invalid = new Set();
   const symT = () => symbolTable(f);
   const figBox = h("div"), resBox = h("div.card"), chartBox = h("div");
-  const teachFig = h("div");
+  const teachFig = h("div", { style: "display:flex;flex-direction:column;gap:14px" });
 
   function update() {
     const fig = invalid.size ? null : formulaFigure(f.id, vals);
     figBox.replaceChildren(fig ? h("div.card", {}, section("圖解（隨輸入數值變化）"), figure(fig)) : "");
-    teachFig.replaceChildren(fig ? h("div.card", {}, section("圖解"), figure(fig)) : "");
+    const related = f.terms.map(id => TERMS[id]).find(t => t?.fig && t.fig !== fig);
+    teachFig.replaceChildren(
+      ...[fig && h("div.card", {}, section("圖解（跟著「計算」頁的輸入變化）"), figure(fig)),
+        related && h("div.card", {}, section(`另一個例子 · ${related.zh}`), figure(related.fig, "sm"))].filter(Boolean));
     let outs = null;
     resBox.replaceChildren();
     if (invalid.size) resBox.append(section("結果"), h("div.note.warn", {}, "請先修正標示紅色的輸入欄位。"));
@@ -139,15 +142,19 @@ function formulaTool(f, prefill) {
     h("div.card", {}, equations(f), SYMBOLS[f.id] ? h("details.sym", { open: true }, h("summary", {}, "📖 符號說明：每個符號代表什麼、對應哪個輸入欄位"), symT()) : null),
     h("div.calc", {}, h("div", {}, inputs), h("div", {}, figBox, resBox, chartBox)));
 
-  // 公式教學：附上第一個與公式圖不同的相關名詞圖
-  const related = f.terms.map((id) => TERMS[id]).find((t) => t?.fig);
+  // 公式教學：範例值固定，圖解隨計算頁更新。
   const teach = h("div.teach", {},
-    h("div", {}, SYMBOLS[f.id] ? [h("h4", {}, "公式與符號"), equations(f), symT(), h("hr.hr")] : null, markdown(f.teach)),
-    h("div", { style: "display:flex;flex-direction:column;gap:14px" }, teachFig,
-      related ? h("div.card", {}, section(`相關：${related.zh}`), figure(related.fig, "sm")) : null));
+    h("div", {}, markdown(f.teach), section("參數怎麼填？"),
+      h("p.muted", {}, "下方數字是範例值。做自己的案件時，請換成圖面、設備規格或測試紀錄中的數字。"),
+      markdown(f.parameters),
+      SYMBOLS[f.id] ? h("details.sym", {}, h("summary", {}, "對照公式、符號與單位"), equations(f), symT()) : null,
+      f.details ? h("details.sym", {}, h("summary", {}, "進一步了解原理與使用限制"), markdown(f.details)) : null),
+    teachFig);
   const example = h("div", {},
+    h("p.muted", {}, "這是固定範例。修改「計算」頁的數字，不會改變這裡的答案。"),
+    markdown(f.example),
     h("div.card", {}, section("對照公式"), equations(f, true)),
-    h("div.section", { style: "margin-top:14px" }, "代入數值"), markdown(f.example || "（無）"),
+    h("div.section", { style: "margin-top:14px" }, "範例數字從哪裡來？"), markdown(f.parameters),
     SYMBOLS[f.id] ? h("details.sym", {}, h("summary", {}, "查看符號與單位"), symT()) : null);
   const terms = h("div", { style: "display:flex;flex-direction:column;gap:12px" },
     f.terms.length ? f.terms.map((id) => TERMS[id]).filter(Boolean).map((t) => h("div.card", {},
@@ -168,6 +175,7 @@ function formulaTool(f, prefill) {
 }
 
 function kindNote(id) {
+  if (id === "accuracy_rule") return h("div.note", {}, "選型初估 ・ 先用視野和像素數估算取樣間距。架機後，請到「重複性實測」用同一工件的多次讀值驗證。");
   if (RULE.includes(id)) return h("div.note", {}, "經驗法則 ・ 門檻用於初估，需以實際樣本和驗收標準確認。");
   if (APPROX.includes(id)) return h("div.note", {}, "近似估算 ・ 結果取決於下方模型假設，請用現場條件驗證。");
   if (THEORY.includes(id)) return h("div.note", {}, "理論公式 ・ 依理想模型計算，選型請核對實際設備規格。");
@@ -210,7 +218,7 @@ export function render(app, params = {}) {
     const parts = [];
     const q = S.q.trim().toLowerCase();
     if (q) {
-      const hits = LIST.filter((f) => (f.title + f.title_en + f.title_ja + (SHORT[f.id] || "") + f.teach).toLowerCase().includes(q));
+      const hits = LIST.filter((f) => (f.title + f.title_en + f.title_ja + (SHORT[f.id] || "") + f.teach + f.details + f.parameters).toLowerCase().includes(q));
       if (!hits.length) { area.replaceChildren(h("div.note", {}, "找不到符合的公式，請換個關鍵字。")); return; }
       id = hits.some((f) => f.id === S.hit) ? S.hit : hits[0].id;
       parts.push(...chips(hits.map((f) => f.id), id, (i) => `${CAT_ICON[FORMULAS[i].category]} ${shortName(i)}`, (i) => { S.hit = i; draw(); }, `搜尋結果（${hits.length}）`));
